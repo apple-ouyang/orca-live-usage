@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Live Usage</title>
+    <style>
+      :root {
+        --good: #34d399;
+        --warn: #fbbf24;
+        --bad: #f87171;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --good: #16a34a;
+          --warn: #d97706;
+          --bad: #dc2626;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 12px;
+        font-family: var(--orca-font-sans, system-ui, -apple-system, sans-serif);
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--orca-foreground, #e5e7eb);
+        background: var(--orca-background, transparent);
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .title-wrap {
+        min-width: 0;
+      }
+      .title {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .subtitle {
+        margin: 2px 0 0;
+        font-size: 11px;
+        color: var(--orca-muted-foreground, #9ca3af);
+      }
+      .btn {
+        appearance: none;
+        border: 1px solid var(--orca-border, rgba(148, 163, 184, 0.24));
+        background: var(--orca-secondary, rgba(148, 163, 184, 0.1));
+        color: var(--orca-foreground, inherit);
+        border-radius: var(--orca-radius, 6px);
+        padding: 4px 10px;
+        font: inherit;
+        font-size: 11px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .btn:hover:not(:disabled) {
+        background: var(--orca-accent, rgba(148, 163, 184, 0.2));
+      }
+      .btn:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .kpi {
+        background: var(--orca-card, rgba(148, 163, 184, 0.06));
+        border: 1px solid var(--orca-border, rgba(148, 163, 184, 0.18));
+        border-radius: var(--orca-radius, 6px);
+        padding: 8px 10px;
+      }
+      .kpi-label {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--orca-muted-foreground, #9ca3af);
+      }
+      .kpi-value {
+        margin-top: 2px;
+        font-family: var(--orca-font-mono, ui-monospace, SFMono-Regular, monospace);
+        font-size: 15px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .kpi-sub {
+        margin-top: 1px;
+        font-size: 10px;
+        color: var(--orca-muted-foreground, #9ca3af);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .tone-good {
+        color: var(--good);
+      }
+      .tone-warn {
+        color: var(--warn);
+      }
+      .tone-bad {
+        color: var(--bad);
+      }
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-bottom: 8px;
+      }
+      .chip {
+        appearance: none;
+        border: 1px solid var(--orca-border, rgba(148, 163, 184, 0.22));
+        background: transparent;
+        color: var(--orca-muted-foreground, #9ca3af);
+        border-radius: 999px;
+        padding: 2px 9px;
+        font: inherit;
+        font-size: 11px;
+        cursor: pointer;
+      }
+      .chip.active {
+        background: var(--orca-accent, rgba(148, 163, 184, 0.22));
+        color: var(--orca-accent-foreground, var(--orca-foreground, inherit));
+        border-color: var(--orca-ring, var(--orca-border, rgba(148, 163, 184, 0.45)));
+      }
+      .agents-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-bottom: 8px;
+      }
+      .agent-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 10px;
+        background: var(--orca-muted, rgba(148, 163, 184, 0.1));
+        color: var(--orca-foreground, inherit);
+        border: 1px solid var(--orca-border, rgba(148, 163, 184, 0.18));
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--orca-muted-foreground, #9ca3af);
+      }
+      .dot.working {
+        background: var(--good);
+      }
+      .dot.waiting,
+      .dot.blocked {
+        background: var(--warn);
+      }
+      .turns {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .turn-card {
+        background: var(--orca-card, rgba(148, 163, 184, 0.05));
+        border: 1px solid var(--orca-border, rgba(148, 163, 184, 0.18));
+        border-radius: var(--orca-radius, 6px);
+        padding: 8px 10px;
+      }
+      .turn-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 4px;
+      }
+      .turn-id {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+      }
+      .provider-badge {
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: var(--orca-secondary, rgba(148, 163, 184, 0.16));
+        color: var(--orca-secondary-foreground, var(--orca-foreground, inherit));
+        flex-shrink: 0;
+      }
+      .model-name {
+        font-family: var(--orca-font-mono, ui-monospace, SFMono-Regular, monospace);
+        font-size: 11px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .turn-time {
+        font-size: 10px;
+        color: var(--orca-muted-foreground, #9ca3af);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .turn-metrics {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-family: var(--orca-font-mono, ui-monospace, SFMono-Regular, monospace);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      .turn-tokens {
+        margin-top: 3px;
+        font-size: 10px;
+        color: var(--orca-muted-foreground, #9ca3af);
+        font-family: var(--orca-font-mono, ui-monospace, SFMono-Regular, monospace);
+        font-variant-numeric: tabular-nums;
+      }
+      .empty,
+      .error {
+        padding: 16px 10px;
+        text-align: center;
+        border: 1px dashed var(--orca-border, rgba(148, 163, 184, 0.28));
+        border-radius: var(--orca-radius, 6px);
+        color: var(--orca-muted-foreground, #9ca3af);
+      }
+      .error {
+        color: var(--bad);
+        border-color: var(--bad);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <div class="title-wrap">
+        <h1 class="title" id="titleEl">Live Usage</h1>
+        <div class="subtitle" id="meta">Scanning local agent logs…</div>
+      </div>
+      <button class="btn" id="refreshBtn" type="button">Refresh</button>
+    </div>
+
+    <div class="kpi-grid" id="kpis"></div>
+    <div class="agents-strip" id="agents" hidden></div>
+    <div class="filters" id="filters" hidden></div>
+    <div class="turns" id="turns">
+      <div class="empty" id="loadingEl">Loading recent turns…</div>
+    </div>
+
+    <script>
+      'use strict'
+      var titleEl = document.getElementById('titleEl')
+      var metaEl = document.getElementById('meta')
+      var kpisEl = document.getElementById('kpis')
+      var agentsEl = document.getElementById('agents')
+      var filtersEl = document.getElementById('filters')
+      var turnsEl = document.getElementById('turns')
+      var refreshBtn = document.getElementById('refreshBtn')
+
+      var currentSnapshot = null
+      var selectedProvider = 'all'
+
+      var STRINGS = {
+        en: {
+          title: 'Live Usage',
+          refresh: 'Refresh',
+          scanning: 'Scanning local agent logs…',
+          loading: 'Loading recent turns…',
+          unavailable: 'Unavailable',
+          failedPrefix: 'Failed to load live usage: ',
+          latestSpeed: 'Latest Speed',
+          waitingTurn: 'Waiting for turn',
+          cacheHit: 'Cache Hit',
+          recentAvg: 'Recent avg ',
+          noCacheData: 'No cache data',
+          ttft: 'TTFT',
+          duration: 'Duration',
+          decode: 'Decode ',
+          turnWallClock: 'Turn wall clock',
+          noTiming: 'No timing yet',
+          recentCost: 'Recent Cost',
+          windowTotal: 'Window total ',
+          noPricing: 'No pricing data',
+          all: 'All',
+          emptyTurns: 'No recent measured turns found in ~/.claude, ~/.codex, ~/.pi, ~/.grok, ~/.dsh, or ~/.factory.',
+          hitPrefix: 'Hit ',
+          durPrefix: 'Dur ',
+          decPrefix: 'Dec ',
+          inPrefix: 'In ',
+          cachePrefix: 'Cache ',
+          outPrefix: 'Out ',
+          cwritePrefix: 'CWrite ',
+          thinkPrefix: 'Think ',
+          justNow: 'just now',
+          mAgo: function (m) { return m + 'm ago' },
+          hAgo: function (h) { return h + 'h ago' },
+          dAgo: function (d) { return d + 'd ago' },
+          tomorrow: 'Tomorrow ',
+          yesterday: 'Yesterday ',
+          meta: function (count, providers, updated, scanMs) {
+            return count + ' turns · ' + providers + ' providers · Updated ' + updated + scanMs
+          }
+        },
+        'zh-CN': {
+          title: '实时用量',
+          refresh: '刷新',
+          scanning: '正在扫描本地 Agent 会话日志…',
+          loading: '正在加载最近回合…',
+          unavailable: '不可用',
+          failedPrefix: '加载实时用量失败：',
+          latestSpeed: '最新速度',
+          waitingTurn: '等待新回合',
+          cacheHit: '缓存命中',
+          recentAvg: '近期均值 ',
+          noCacheData: '暂无缓存数据',
+          ttft: '首字延迟',
+          duration: '耗时',
+          decode: '生成 ',
+          turnWallClock: '回合总耗时',
+          noTiming: '暂无耗时数据',
+          recentCost: '近期费用',
+          windowTotal: '窗口累计 ',
+          noPricing: '暂无计费数据',
+          all: '全部',
+          emptyTurns: '在 ~/.claude、~/.codex、~/.pi、~/.grok、~/.dsh、~/.factory 中未找到近期可测回合。',
+          hitPrefix: '命中 ',
+          durPrefix: '耗时 ',
+          decPrefix: '生成 ',
+          inPrefix: '输入 ',
+          cachePrefix: '缓存 ',
+          outPrefix: '输出 ',
+          cwritePrefix: '写缓存 ',
+          thinkPrefix: '思考 ',
+          justNow: '刚刚',
+          mAgo: function (m) { return m + ' 分钟前' },
+          hAgo: function (h) { return h + ' 小时前' },
+          dAgo: function (d) { return d + ' 天前' },
+          tomorrow: '明天 ',
+          yesterday: '昨天 ',
+          meta: function (count, providers, updated, scanMs) {
+            return count + ' 个回合 · ' + providers + ' 个来源 · 更新于 ' + updated + scanMs
+          }
+        }
+      }
+
+      function resolveLang(snapshot) {
+        var pref = snapshot && snapshot.config && snapshot.config.uiLanguage
+        if (pref === 'en' || pref === 'zh-CN') return pref
+        var loc = String((window.orca && window.orca.locale) || navigator.language || '').toLowerCase()
+        return loc.indexOf('zh') === 0 ? 'zh-CN' : 'en'
+      }
+
+      function dict(snapshot) {
+        return STRINGS[resolveLang(snapshot)] || STRINGS.en
+      }
+
+      function fmtTokens(n) {
+        if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return '0'
+        if (n >= 1000000) return (n / 1000000).toFixed(n >= 10000000 ? 1 : 2) + 'M'
+        if (n >= 10000) return (n / 1000).toFixed(1) + 'k'
+        if (n >= 1000) return (n / 1000).toFixed(2) + 'k'
+        return String(Math.round(n))
+      }
+
+      function fmtDuration(ms) {
+        if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '--'
+        if (ms < 1000) return Math.round(ms) + 'ms'
+        if (ms < 60000) return (ms / 1000).toFixed(1) + 's'
+        var totalSec = Math.round(ms / 1000)
+        var mins = Math.floor(totalSec / 60)
+        var secs = totalSec % 60
+        return secs > 0 ? mins + 'm ' + secs + 's' : mins + 'm'
+      }
+
+      function fmtTps(tps) {
+        if (typeof tps !== 'number' || !Number.isFinite(tps)) return '--'
+        return (tps >= 100 ? Math.round(tps) : tps.toFixed(1)) + ' tok/s'
+      }
+
+      function fmtHit(hit) {
+        if (typeof hit !== 'number' || !Number.isFinite(hit)) return '--'
+        return (hit >= 99.95 ? 100 : hit.toFixed(1)) + '%'
+      }
+
+      function hitToneClass(hit) {
+        if (typeof hit !== 'number' || !Number.isFinite(hit)) return ''
+        if (hit < 50) return 'tone-bad'
+        if (hit < 85) return 'tone-warn'
+        return 'tone-good'
+      }
+
+      function fmtCost(cost, estimated) {
+        if (typeof cost !== 'number' || !Number.isFinite(cost) || cost <= 0) return '--'
+        var prefix = estimated ? '~$' : '$'
+        if (cost >= 1) return prefix + cost.toFixed(2)
+        if (cost >= 0.01) return prefix + cost.toFixed(3)
+        return prefix + cost.toFixed(4)
+      }
+
+      function pad2(n) {
+        return n < 10 ? '0' + n : String(n)
+      }
+
+      function localDayIndex(date) {
+        return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000)
+      }
+
+      function fmtTimeAgo(epochMs, nowMs, t) {
+        if (typeof epochMs !== 'number' || !Number.isFinite(epochMs)) return null
+        var diffMs = Math.max(0, nowMs - epochMs)
+        if (diffMs < 60000) return t.justNow
+        var mins = Math.floor(diffMs / 60000)
+        if (mins < 60) return t.mAgo(mins)
+        var hours = Math.floor(mins / 60)
+        if (hours < 24) return t.hAgo(hours)
+        return t.dAgo(Math.floor(hours / 24))
+      }
+
+      function fmtLocalTime(epochMs, nowMs, t) {
+        if (typeof epochMs !== 'number' || !Number.isFinite(epochMs)) return null
+        var target = new Date(epochMs)
+        var now = new Date(nowMs)
+        var hhmm = pad2(target.getHours()) + ':' + pad2(target.getMinutes())
+        var dayDelta = localDayIndex(target) - localDayIndex(now)
+        if (dayDelta === 0) return hhmm
+        if (dayDelta === 1) return t.tomorrow + hhmm
+        if (dayDelta === -1) return t.yesterday + hhmm
+        if (target.getFullYear() === now.getFullYear()) {
+          return pad2(target.getMonth() + 1) + '/' + pad2(target.getDate()) + ' ' + hhmm
+        }
+        return (
+          target.getFullYear() +
+          '/' +
+          pad2(target.getMonth() + 1) +
+          '/' +
+          pad2(target.getDate()) +
+          ' ' +
+          hhmm
+        )
+      }
+
+      function fmtLocalFull(epochMs) {
+        if (typeof epochMs !== 'number' || !Number.isFinite(epochMs)) return ''
+        var d = new Date(epochMs)
+        return (
+          d.getFullYear() +
+          '/' +
+          pad2(d.getMonth() + 1) +
+          '/' +
+          pad2(d.getDate()) +
+          ' ' +
+          pad2(d.getHours()) +
+          ':' +
+          pad2(d.getMinutes()) +
+          ':' +
+          pad2(d.getSeconds())
+        )
+      }
+
+      function fmtTime(epochMs, nowMs, t) {
+        if (typeof epochMs !== 'number' || !Number.isFinite(epochMs)) return '--'
+        var ago = fmtTimeAgo(epochMs, nowMs, t)
+        var local = fmtLocalTime(epochMs, nowMs, t)
+        if (ago && local) return ago + ' · ' + local
+        return local || ago || '--'
+      }
+
+      function el(tag, className, text) {
+        var node = document.createElement(tag)
+        if (className) node.className = className
+        if (text !== undefined && text !== null) node.textContent = String(text)
+        return node
+      }
+
+      function renderKpis(snapshot, t) {
+        kpisEl.textContent = ''
+        var latest = snapshot && snapshot.summary ? snapshot.summary.latestTurn : null
+        var timingLabel = latest && latest.ttftMs != null ? t.ttft : t.duration
+        var timingVal = latest
+          ? latest.ttftMs != null
+            ? fmtDuration(latest.ttftMs)
+            : fmtDuration(latest.durationMs)
+          : '--'
+        var timingSub = latest && latest.ttftMs != null && latest.decodeMs != null
+          ? t.decode + fmtDuration(latest.decodeMs)
+          : latest && latest.durationMs != null
+            ? t.turnWallClock
+            : t.noTiming
+
+        var cards = [
+          {
+            label: t.latestSpeed,
+            value: latest ? fmtTps(latest.tokensPerSecond) : '--',
+            sub: latest ? latest.provider + (latest.model ? ' · ' + latest.model : '') : t.waitingTurn
+          },
+          {
+            label: t.cacheHit,
+            value: latest ? fmtHit(latest.hitPct) : '--',
+            tone: latest ? hitToneClass(latest.hitPct) : '',
+            sub: snapshot && snapshot.summary && snapshot.summary.avgHitPct != null
+              ? t.recentAvg + fmtHit(snapshot.summary.avgHitPct)
+              : t.noCacheData
+          },
+          {
+            label: timingLabel,
+            value: timingVal,
+            sub: timingSub
+          },
+          {
+            label: t.recentCost,
+            value: latest && latest.costUsd != null
+              ? fmtCost(latest.costUsd, latest.costEstimated)
+              : snapshot && snapshot.summary && snapshot.summary.totalCostUsd != null
+                ? fmtCost(snapshot.summary.totalCostUsd, true)
+                : '--',
+            sub: snapshot && snapshot.summary && snapshot.summary.totalCostUsd != null
+              ? t.windowTotal + fmtCost(snapshot.summary.totalCostUsd, false)
+              : t.noPricing
+          }
+        ]
+
+        cards.forEach(function (card) {
+          var box = el('div', 'kpi')
+          box.appendChild(el('div', 'kpi-label', card.label))
+          box.appendChild(el('div', 'kpi-value' + (card.tone ? ' ' + card.tone : ''), card.value))
+          box.appendChild(el('div', 'kpi-sub', card.sub))
+          kpisEl.appendChild(box)
+        })
+      }
+
+      function renderAgents(snapshot) {
+        var agents = snapshot && Array.isArray(snapshot.activeAgents) ? snapshot.activeAgents : []
+        agentsEl.textContent = ''
+        if (agents.length === 0) {
+          agentsEl.hidden = true
+          return
+        }
+        agentsEl.hidden = false
+        agents.forEach(function (agent) {
+          var pill = el('span', 'agent-pill')
+          pill.appendChild(el('span', 'dot ' + (agent.state || '')))
+          var label = (agent.agent || agent.title || 'agent') + ' · ' + (agent.state || 'idle')
+          pill.appendChild(el('span', '', label))
+          agentsEl.appendChild(pill)
+        })
+      }
+
+      function renderFilters(snapshot, t) {
+        var providers = snapshot && snapshot.summary && Array.isArray(snapshot.summary.activeProviders)
+          ? snapshot.summary.activeProviders
+          : []
+        filtersEl.textContent = ''
+        if (providers.length <= 1) {
+          selectedProvider = 'all'
+          filtersEl.hidden = true
+          return
+        }
+        if (selectedProvider !== 'all' && providers.indexOf(selectedProvider) === -1) {
+          selectedProvider = 'all'
+        }
+        filtersEl.hidden = false
+        var options = ['all'].concat(providers)
+        options.forEach(function (name) {
+          var btn = el('button', 'chip' + (selectedProvider === name ? ' active' : ''), name === 'all' ? t.all : name)
+          btn.type = 'button'
+          btn.addEventListener('click', function () {
+            selectedProvider = name
+            render(currentSnapshot)
+          })
+          filtersEl.appendChild(btn)
+        })
+      }
+
+      function renderTurns(snapshot, nowMs, t) {
+        turnsEl.textContent = ''
+        var turns = snapshot && Array.isArray(snapshot.turns) ? snapshot.turns : []
+        var visible = selectedProvider === 'all'
+          ? turns
+          : turns.filter(function (item) { return item.provider === selectedProvider })
+
+        if (visible.length === 0) {
+          turnsEl.appendChild(el('div', 'empty', t.emptyTurns))
+          return
+        }
+
+        visible.forEach(function (turn) {
+          var card = el('div', 'turn-card')
+
+          var top = el('div', 'turn-top')
+          var idWrap = el('div', 'turn-id')
+          idWrap.appendChild(el('span', 'provider-badge', turn.provider))
+          idWrap.appendChild(el('span', 'model-name', turn.model || turn.sessionId))
+          top.appendChild(idWrap)
+          var timeNode = el('span', 'turn-time', fmtTime(turn.endedAt, nowMs, t))
+          timeNode.title = fmtLocalFull(turn.endedAt)
+          top.appendChild(timeNode)
+          card.appendChild(top)
+
+          var metrics = el('div', 'turn-metrics')
+          metrics.appendChild(el('span', '', fmtTps(turn.tokensPerSecond)))
+          var hitSpan = el('span', hitToneClass(turn.hitPct), t.hitPrefix + fmtHit(turn.hitPct))
+          metrics.appendChild(hitSpan)
+          if (turn.ttftMs != null) {
+            metrics.appendChild(el('span', '', 'TTFT ' + fmtDuration(turn.ttftMs)))
+          }
+          if (turn.decodeMs != null) {
+            metrics.appendChild(el('span', '', t.decPrefix + fmtDuration(turn.decodeMs)))
+          } else if (turn.durationMs != null) {
+            metrics.appendChild(el('span', '', t.durPrefix + fmtDuration(turn.durationMs)))
+          }
+          if (turn.costUsd != null && turn.costUsd > 0) {
+            metrics.appendChild(el('span', '', fmtCost(turn.costUsd, turn.costEstimated)))
+          }
+          card.appendChild(metrics)
+
+          var tokParts = [
+            t.inPrefix + fmtTokens(turn.inputTokens),
+            t.cachePrefix + fmtTokens(turn.cacheReadTokens),
+            t.outPrefix + fmtTokens(turn.outputTokens)
+          ]
+          if (turn.cacheWriteTokens > 0) {
+            tokParts.push(t.cwritePrefix + fmtTokens(turn.cacheWriteTokens))
+          }
+          if (turn.reasoningTokens > 0) {
+            tokParts.push(t.thinkPrefix + fmtTokens(turn.reasoningTokens))
+          }
+          card.appendChild(el('div', 'turn-tokens', tokParts.join(' · ')))
+
+          turnsEl.appendChild(card)
+        })
+      }
+
+      function render(snapshot) {
+        currentSnapshot = snapshot
+        if (!snapshot) return
+        var t = dict(snapshot)
+        var nowMs = Date.now()
+        titleEl.textContent = t.title
+        refreshBtn.textContent = t.refresh
+        var summary = snapshot.summary || {}
+        var count = summary.totalTurns || 0
+        var providerCount = Array.isArray(summary.activeProviders) ? summary.activeProviders.length : 0
+        var updated = summary.scannedAt ? fmtTime(summary.scannedAt, nowMs, t) : '--'
+        var scanMs = typeof summary.scanDurationMs === 'number' ? ' (' + summary.scanDurationMs + 'ms)' : ''
+        metaEl.textContent = t.meta(count, providerCount, updated, scanMs)
+        metaEl.title = summary.scannedAt ? fmtLocalFull(summary.scannedAt) : ''
+        renderKpis(snapshot, t)
+        renderAgents(snapshot)
+        renderFilters(snapshot, t)
+        renderTurns(snapshot, nowMs, t)
+      }
+
+      function showError(err) {
+        var t = dict(currentSnapshot)
+        turnsEl.textContent = ''
+        var msg = err && err.message ? err.message : String(err)
+        turnsEl.appendChild(el('div', 'error', t.failedPrefix + msg))
+        metaEl.textContent = t.unavailable
+      }
+
+      function fetchUsage(forceRefresh) {
+        refreshBtn.disabled = true
+        var method = forceRefresh ? 'usage.refresh' : 'usage.get'
+        window.orca.plugin.request(method, undefined, { timeoutMs: 15000 }).then(
+          function (snapshot) {
+            render(snapshot)
+          },
+          function (err) {
+            showError(err)
+          }
+        ).finally(function () {
+          refreshBtn.disabled = false
+        })
+      }
+
+      ;(function applyInitialLocale() {
+        var t = dict(null)
+        titleEl.textContent = t.title
+        refreshBtn.textContent = t.refresh
+        metaEl.textContent = t.scanning
+        var loadingEl = document.getElementById('loadingEl')
+        if (loadingEl) loadingEl.textContent = t.loading
+      })()
+
+      refreshBtn.addEventListener('click', function () {
+        fetchUsage(true)
+      })
+
+      window.orca.plugin.on('usage.updated', function (snapshot) {
+        render(snapshot)
+      })
+
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && currentSnapshot) {
+          render(currentSnapshot)
+        }
+      })
+
+      setInterval(function () {
+        if (currentSnapshot) {
+          render(currentSnapshot)
+        }
+      }, 15000)
+
+      fetchUsage(false)
+    </script>
+  </body>
+</html>

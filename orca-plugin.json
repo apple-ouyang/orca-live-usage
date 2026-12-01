@@ -1,0 +1,103 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "live-usage",
+  "name": "Live Usage",
+  "version": "1.0.0",
+  "description": "Live decode speed (tok/s), cache-hit rate, TTFT, and recent turn cost across local AI coding agents (Claude Code, Codex, Pi, Grok, DSH, Droid) in Orca's status bar and sidebar panel.",
+  "author": {
+    "name": "apple-ouyang",
+    "url": "https://github.com/apple-ouyang"
+  },
+  "repository": "https://github.com/apple-ouyang/orca-live-usage",
+  "homepage": "https://github.com/apple-ouyang/orca-live-usage",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Live Usage sidebar panel for Orca showing decode tok/s, cache hit rate, TTFT, recent cost, and per-turn metrics across local coding agents"
+  },
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "pluginApi": 1,
+  "main": "index.mjs",
+  "contributes": {
+    "statusBarItems": [
+      {
+        "id": "live-usage-pill",
+        "text": "Live: --",
+        "icon": "activity",
+        "tone": "neutral",
+        "tooltip": "Live agent decode speed, cache-hit rate, and recent turn usage. Click to refresh.",
+        "command": "refresh"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      }
+    ],
+    "panels": [
+      {
+        "id": "live-usage-panel",
+        "title": "Live Usage",
+        "icon": "activity",
+        "entry": "panel/index.html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "refresh",
+        "title": "Refresh Live Usage",
+        "when": "global"
+      }
+    ],
+    "settings": [
+      {
+        "key": "uiLanguage",
+        "title": "Interface language",
+        "description": "Language for the Live Usage sidebar panel. Follow Orca uses Orca's UI locale automatically.",
+        "type": "string",
+        "default": "auto",
+        "enum": [
+          "auto",
+          "en",
+          "zh-CN"
+        ],
+        "enumLabels": [
+          "Follow Orca",
+          "English",
+          "简体中文"
+        ]
+      },
+      {
+        "key": "pollIntervalSeconds",
+        "title": "Poll interval (seconds)",
+        "description": "How often to check recently modified local agent session logs in the background.",
+        "type": "integer",
+        "default": 10,
+        "minimum": 3,
+        "maximum": 120
+      },
+      {
+        "key": "maxRecentTurns",
+        "title": "Max recent turns",
+        "description": "Maximum number of recent measured turns shown in the Live Usage panel.",
+        "type": "integer",
+        "default": 15,
+        "minimum": 5,
+        "maximum": 50
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ]
+}
