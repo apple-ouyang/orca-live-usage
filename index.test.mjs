@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import * as zlib from 'node:zlib'
 
 import activate, { createLiveUsageController, deactivate } from './index.mjs'
+import { createLogWatcher } from './log-watcher.mjs'
 import {
   computeDecodeTps,
   computeHitRate,
@@ -74,8 +75,8 @@ test('orca-plugin.json matches Manifest v2 requirements', () => {
   const settingsByKey = Object.fromEntries(manifest.contributes.settings.map((s) => [s.key, s]))
   assert.equal(settingsByKey.uiLanguage.default, 'auto')
   assert.deepEqual(settingsByKey.uiLanguage.enum, ['auto', 'en', 'zh-CN'])
-  assert.equal(settingsByKey.pollIntervalSeconds.default, 10)
-  assert.equal(settingsByKey.pollIntervalSeconds.minimum, 3)
+  assert.equal(settingsByKey.pollIntervalSeconds.default, 60)
+  assert.equal(settingsByKey.pollIntervalSeconds.minimum, 60)
   assert.equal(settingsByKey.pollIntervalSeconds.maximum, 120)
   assert.equal(settingsByKey.maxRecentTurns.default, 15)
   assert.equal(settingsByKey.maxRecentTurns.minimum, 5)
@@ -610,6 +611,166 @@ test('controller refreshes on startup, command, panel request, and agent.status.
   assert.equal(eventHandlers.size, 0)
   assert.equal(commandHandlers.size, 0)
   assert.equal(panelHandlers.size, 0)
+})
+
+test('log watcher starts bounded roots, merges changes, and closes on dispose', () => {
+  withTempHome((home) => {
+    const watchedRoot = join(home, '.claude', 'projects', 'demo')
+    mkdirSync(watchedRoot, { recursive: true })
+    const watchCalls = []
+    const closedPaths = []
+    const callbacks = new Map()
+    let pendingTimer = null
+
+    const watcher = createLogWatcher({
+      home,
+      debounceMs: 10,
+      watch(path, callback) {
+        watchCalls.push(path)
+        callbacks.set(path, callback)
+        return {
+          close() {
+            closedPaths.push(path)
+          }
+        }
+      },
+      setTimeout(fn, delay) {
+        pendingTimer = fn
+        return { delay, unref() {} }
+      },
+      clearTimeout() {
+        pendingTimer = null
+      },
+      onDebounced(reason, changeCount) {
+        watcher.events.push({ reason, changeCount })
+      }
+    })
+
+    watcher.events = []
+    watcher.start()
+    assert.deepEqual(watchCalls, [join(home, '.claude', 'projects'), watchedRoot])
+    assert.deepEqual(watcher.getWatchedDirectories(), watchCalls)
+    assert.equal(watcher.isStarted(), true)
+    assert.equal(pendingTimer, null)
+
+    const fileCallback = callbacks.get(join(home, '.claude', 'projects'))
+    fileCallback('change', 'session.jsonl')
+    fileCallback('change', 'session.jsonl')
+    assert.equal(watcher.getPendingChangeCount(), 2)
+    assert.equal(watcher.events.length, 0)
+
+    pendingTimer()
+    assert.equal(watcher.events.length, 1)
+    assert.equal(watcher.events[0].reason, 'log.changed')
+    assert.equal(watcher.events[0].changeCount, 2)
+    assert.equal(watcher.getPendingChangeCount(), 0)
+
+    fileCallback('change', 'notes.txt')
+    assert.equal(watcher.getPendingChangeCount(), 0)
+
+    watcher.dispose()
+    assert.deepEqual(closedPaths, watchCalls)
+    assert.deepEqual(watcher.getWatchedDirectories(), [])
+    assert.equal(watcher.isDisposed(), true)
+    assert.equal(watcher.isStarted(), false)
+    fileCallback('change', 'session.jsonl')
+    assert.equal(watcher.getPendingChangeCount(), 0)
+  })
+})
+
+test('controller starts and disposes log watcher and scanner cache skips unchanged files', async () => {
+  await withTempHome(async (home) => {
+    const statusUpdates = []
+    let scanCount = 0
+    const watcherOperations = []
+    const mockOrca = {
+      host: {
+        has: () => true,
+        async call(method, params) {
+          if (method === 'settings.get') {
+            return { settings: { pollIntervalSeconds: 3, maxRecentTurns: 5 } }
+          }
+          if (method === 'agents.list') {
+            return { agents: [] }
+          }
+          if (method === 'statusBar.update') {
+            statusUpdates.push(params)
+            return { ok: true }
+          }
+          throw new Error(`unexpected host call: ${method}`)
+        }
+      },
+      events: { on() { return { dispose() {} } } },
+      commands: { register() { return { dispose() {} } } },
+      panels: {
+        handle() { return { dispose() {} } },
+        post() {}
+      },
+      settings: { onDidChange() { return { dispose() {} } } },
+      log() {}
+    }
+
+    const controller = createLiveUsageController(mockOrca, {
+      home,
+      debounceMs: 5,
+      logWatcherDebounceMs: 10,
+      scanRecentTurns() {
+        scanCount += 1
+        return { turns: [], summary: { activeProviders: [], latestTurn: null } }
+      },
+      setTimeout(fn) {
+        return fn
+      },
+      clearTimeout() {},
+      setInterval() { return 3 },
+      clearInterval() {},
+      createLogWatcher(watcherOptions) {
+        watcherOperations.push('create')
+        return {
+          start() {
+            watcherOperations.push('start')
+          },
+          updateRoots() {
+            watcherOperations.push('updateRoots')
+          },
+          dispose() {
+            watcherOperations.push('dispose')
+          }
+        }
+      }
+    })
+
+    await controller.refresh('startup')
+    controller.startLogWatcher()
+    await controller.handleSettingsChanged()
+    controller.dispose()
+    assert.deepEqual(watcherOperations, ['create', 'start', 'updateRoots', 'dispose'])
+
+    const claudeFile = join(home, '.claude', 'projects', 'cache-demo', 'session.jsonl')
+    const base = 1_795_000_200_000
+    writeJsonl(claudeFile, [
+      { type: 'user', timestamp: new Date(base).toISOString(), message: { role: 'user', content: 'hi' } },
+      {
+        type: 'assistant',
+        timestamp: new Date(base + 2000).toISOString(),
+        message: {
+          id: 'cache-msg-1',
+          model: 'claude-sonnet-4-5',
+          usage: { input_tokens: 100, cache_read_input_tokens: 900, cache_creation_input_tokens: 0, output_tokens: 200 }
+        }
+      }
+    ])
+    const cache = createFileScanCache()
+    const first = scanRecentTurns({ home, maxRecentTurns: 5, cache })
+    const firstTurn = first.turns[0]
+    assert.ok(firstTurn)
+    const second = scanRecentTurns({ home, maxRecentTurns: 5, cache })
+    assert.equal(cache.size, 1)
+    assert.equal([...cache.keys()][0], `claude:${claudeFile}`)
+    assert.equal(second.turns.length, 1)
+    assert.equal(second.turns[0], firstTurn)
+    assert.equal(scanCount, 2)
+  })
 })
 
 test('live-usage time formatters, tooltip local time, and panel script stay Orca-aligned', () => {

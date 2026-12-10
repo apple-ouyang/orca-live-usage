@@ -19,6 +19,7 @@ export const DEFAULT_MAX_TAIL_BYTES = 256 * 1024
 const MAX_ZSTD_FILE_BYTES = 4 * 1024 * 1024
 const MAX_SCAN_DEPTH = 4
 const MAX_ENTRIES_PER_DIR = 250
+const MAX_WATCH_DIRS_PER_ROOT = 128
 const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
 
 const CODEX_TOOL_ITEMS = new Set([
@@ -242,6 +243,63 @@ export function findRecentFiles(rootDir, options = {}) {
   walk(rootDir, 0)
   candidates.sort((a, b) => b.mtimeMs - a.mtimeMs)
   return candidates.slice(0, maxFiles)
+}
+
+/**
+ * Returns a bounded list of directories that cover the same provider log tree as the scanner.
+ * Directory-level watchers avoid attaching one watcher per log file while retaining the
+ * scanner's depth and per-directory entry caps.
+ */
+export function findWatchDirectories(rootDir, options = {}) {
+  if (!existsSync(rootDir)) {
+    return []
+  }
+  const maxDepth = options.maxDepth ?? MAX_SCAN_DEPTH
+  const maxDirectories = options.maxDirectories ?? MAX_WATCH_DIRS_PER_ROOT
+  const maxEntriesPerDir = options.maxEntriesPerDir ?? MAX_ENTRIES_PER_DIR
+  const directories = []
+
+  function walk(dir, depth) {
+    if (depth > maxDepth || directories.length >= maxDirectories) {
+      return
+    }
+    directories.push({ path: dir, depth })
+    let dirents
+    try {
+      dirents = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+
+    const subdirs = []
+    let inspected = 0
+    for (const dirent of dirents) {
+      if (inspected >= maxEntriesPerDir) {
+        break
+      }
+      inspected += 1
+      if (!dirent.isDirectory()) {
+        continue
+      }
+      const fullPath = join(dir, dirent.name)
+      const stat = safeStat(fullPath)
+      if (depth < maxDepth && stat) {
+        subdirs.push({ path: fullPath, mtimeMs: stat.mtimeMs })
+      }
+    }
+
+    subdirs.sort((a, b) => b.mtimeMs - a.mtimeMs)
+    const dirLimit = depth === 0 ? Math.min(subdirs.length, 48) : Math.min(subdirs.length, 24)
+    for (const subdir of subdirs.slice(0, dirLimit)) {
+      if (directories.length >= maxDirectories) {
+        break
+      }
+      walk(subdir.path, depth + 1)
+    }
+  }
+
+  walk(rootDir, 0)
+  return directories.slice(0, maxDirectories)
 }
 
 function finalizeTurnCost(model, usage, reportedCostUsd) {
@@ -1287,6 +1345,18 @@ function cachedParse(cache, key, mtimeMs, size, parseFn) {
 
 export function createFileScanCache() {
   return new Map()
+}
+
+export function defaultLogWatcherRoots(home) {
+  return [
+    { provider: 'claude', path: ['.claude', 'projects'], maxDepth: 2 },
+    { provider: 'codex', path: ['.codex', 'sessions'], maxDepth: 4 },
+    { provider: 'codex-archive', path: ['.codex', 'archived_sessions'], maxDepth: 4 },
+    { provider: 'pi', path: ['.pi', 'agent', 'sessions'], maxDepth: 2 },
+    { provider: 'grok', path: ['.grok', 'sessions'], maxDepth: 3 },
+    { provider: 'dsh', path: ['.dsh', 'sessions'], maxDepth: 3 },
+    { provider: 'droid', path: ['.factory', 'sessions'], maxDepth: 2 }
+  ].map((spec) => ({ ...spec, root: join(home, ...spec.path) }))
 }
 
 /**

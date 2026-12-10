@@ -75,10 +75,10 @@
       {
         "key": "pollIntervalSeconds",
         "title": "Poll interval (seconds)",
-        "description": "How often to check recently modified local agent session logs in the background.",
+        "description": "Fallback interval for checking recently modified local agent session logs. File watchers refresh sooner when supported.",
         "type": "integer",
-        "default": 10,
-        "minimum": 3,
+        "default": 60,
+        "minimum": 60,
         "maximum": 120
       },
       {

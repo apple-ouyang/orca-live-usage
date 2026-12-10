@@ -1,4 +1,6 @@
 import { formatStatusBarState } from './metrics.mjs'
+import { homedir } from 'node:os'
+import { createLogWatcher } from './log-watcher.mjs'
 import {
   DEFAULT_MAX_RECENT_TURNS,
   createFileScanCache,
@@ -6,6 +8,8 @@ import {
 } from './scanner.mjs'
 
 const DEFAULT_POLL_INTERVAL_SECONDS = 10
+const FALLBACK_POLL_INTERVAL_SECONDS = 60
+const LOG_WATCH_DEBOUNCE_MS = 150
 const MIN_POLL_INTERVAL_SECONDS = 3
 const MAX_POLL_INTERVAL_SECONDS = 120
 const MIN_RECENT_TURNS = 5
@@ -33,6 +37,9 @@ export function createLiveUsageController(orca, options = {}) {
   const setTimeoutFn = options.setTimeout ?? setTimeout
   const clearTimeoutFn = options.clearTimeout ?? clearTimeout
   const debounceMs = options.debounceMs ?? STATUS_CHANGE_DEBOUNCE_MS
+  const createWatcherFn = options.createLogWatcher ?? createLogWatcher
+  const defaultWatcherHome = options.logWatcherHome ?? options.home ?? homedir()
+  const logWatcherDebounceMs = options.logWatcherDebounceMs ?? LOG_WATCH_DEBOUNCE_MS
 
   const cache = createFileScanCache()
   let config = {
@@ -45,6 +52,7 @@ export function createLiveUsageController(orca, options = {}) {
   let debounceTimer = null
   let disposed = false
   let inFlightRefresh = null
+  let logWatcher = null
 
   async function loadConfig() {
     let settings = {}
@@ -156,7 +164,10 @@ export function createLiveUsageController(orca, options = {}) {
     if (disposed) {
       return
     }
-    const intervalMs = config.pollIntervalSeconds * 1000
+    const intervalMs = Math.max(
+      FALLBACK_POLL_INTERVAL_SECONDS,
+      config.pollIntervalSeconds
+    ) * 1000
     pollTimer = setIntervalFn(() => {
       void refresh('poll').catch((error) => {
         orca.log?.(`[live-usage-status] poll failed: ${error?.message ?? String(error)}`)
@@ -198,11 +209,9 @@ export function createLiveUsageController(orca, options = {}) {
   }
 
   async function handleSettingsChanged() {
-    const prevInterval = config.pollIntervalSeconds
     await loadConfig()
-    if (config.pollIntervalSeconds !== prevInterval) {
-      startPolling()
-    }
+    startPolling()
+    logWatcher?.updateRoots()
     await refresh('settings.changed')
   }
 
@@ -218,6 +227,8 @@ export function createLiveUsageController(orca, options = {}) {
 
   function dispose() {
     disposed = true
+    logWatcher?.dispose()
+    logWatcher = null
     if (pollTimer !== null) {
       clearIntervalFn(pollTimer)
       pollTimer = null
@@ -228,10 +239,29 @@ export function createLiveUsageController(orca, options = {}) {
     }
   }
 
+  function startLogWatcher() {
+    logWatcher = createWatcherFn({
+      home: defaultWatcherHome,
+      debounceMs: logWatcherDebounceMs,
+      maxWatchedDirectories: options.maxWatchedDirectories,
+      watch: options.watch,
+      setTimeout: setTimeoutFn,
+      clearTimeout: clearTimeoutFn,
+      onWatchError: (path, error) => {
+        orca.log?.(`[live-usage-status] watcher unavailable for ${path}: ${error?.message ?? String(error)}`)
+      },
+      onDebounced: (reason) => {
+        scheduleDebouncedRefresh(reason)
+      }
+    })
+    logWatcher.start()
+  }
+
   return {
     loadConfig,
     refresh,
     startPolling,
+    startLogWatcher,
     handleAgentStatusChanged,
     handleSettingsChanged,
     getSnapshot,
@@ -279,6 +309,7 @@ export default async function activate(orca) {
   }
 
   await activeController.refresh('startup')
+  activeController.startLogWatcher()
   activeController.startPolling()
   orca.log('[live-usage-status] ready')
 }
