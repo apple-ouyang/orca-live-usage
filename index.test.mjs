@@ -717,6 +717,55 @@ test('bounded tail reader drops partial leading line and scanRecentTurns reads m
   })
 })
 
+test('DSH zstd reader decompresses a complete earlier frame within the bounded tail', () => {
+  if (typeof zlib.zstdCompressSync !== 'function') {
+    return
+  }
+
+  withTempHome((home) => {
+    const base = 1_795_000_200_000
+    const dshDir = join(home, '.dsh', 'sessions', 'proj', 'dsh-frames')
+    mkdirSync(dshDir, { recursive: true })
+    const firstFrame = Buffer.from([
+      JSON.stringify({ type: 'step/start', seq: 1, time: base, data: { turn: 1, step: 1, model: 'deepseek-chat' } }),
+      JSON.stringify({
+        type: 'assistant/message',
+        seq: 2,
+        time: base + 2500,
+        data: {
+          turn: 1,
+          step: 1,
+          model: 'deepseek-chat',
+          stream: [{ type: 'text-chunks', time0: base + 500, dt: [2000] }],
+          usage: { inputTokens: 100, cacheReadTokens: 900, cacheWriteTokens: 0, outputTokens: 300 }
+        }
+      })
+    ].join('\n') + '\n', 'utf8')
+    const secondFrame = Buffer.from([
+      JSON.stringify({ type: 'step/start', seq: 3, time: base + 4000, data: { turn: 2, step: 1, model: 'deepseek-chat' } })
+    ].join('\n') + '\n', 'utf8')
+    const compressed = Buffer.concat([
+      zlib.zstdCompressSync(firstFrame),
+      zlib.zstdCompressSync(secondFrame)
+    ])
+    writeFileSync(join(dshDir, 'session.v4.jsonl.zstd'), compressed)
+
+    const cache = createFileScanCache()
+    const result = scanRecentTurns({
+      home,
+      maxRecentTurns: 5,
+      maxTailBytes: 16384,
+      cache
+    })
+    const dshTurn = result.turns.find((turn) => turn.provider === 'dsh')
+    assert.ok(dshTurn)
+    assert.equal(dshTurn.id, 'dsh:dsh-frames:1:1')
+    assert.equal(dshTurn.outputTokens, 300)
+    assert.equal(dshTurn.decodeMs, 2000)
+    assert.equal(dshTurn.tokensPerSecond, 150)
+  })
+})
+
 test('status bar formatter covers empty state, hit rate tones, and tooltip', () => {
   const empty = formatStatusBarState({ turns: [], summary: { latestTurn: null } })
   assert.equal(empty.text, '实时：--')

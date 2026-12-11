@@ -1,0 +1,597 @@
+{
+  "claim": "scanRecentTurns cold and warm latency on current local agent logs",
+  "environment": {
+    "platform": "darwin",
+    "node": "v26.3.0",
+    "runs": 15,
+    "maxRecentTurns": 50,
+    "maxFilesPerProvider": 8,
+    "maxTailBytes": null,
+    "loadAvg": [
+      5.09375,
+      4.45849609375,
+      4.357421875
+    ],
+    "cpus": 10
+  },
+  "cold": {
+    "n": 1,
+    "min": 166.234125,
+    "median": 166.234125,
+    "max": 166.234125,
+    "elapsedMs": 166.234125,
+    "scanDurationMs": 166,
+    "turns": 50,
+    "providers": [
+      "claude",
+      "codex",
+      "dsh",
+      "pi"
+    ],
+    "totalCostUsd": 0.08519201600000001,
+    "rssDeltaBytes": 156368896,
+    "heapUsedDeltaBytes": 2434680
+  },
+  "warm": {
+    "n": 15,
+    "min": 3.0511249999999563,
+    "median": 3.207792000000154,
+    "max": 4.945875000000001,
+    "rssDeltaBytes": {
+      "n": 15,
+      "min": 0,
+      "median": 0,
+      "max": 573440
+    },
+    "heapUsedDeltaBytes": {
+      "n": 15,
+      "min": 1543816,
+      "median": 1786056,
+      "max": 1847816
+    },
+    "runs": [
+      {
+        "elapsedMs": 4.945875000000001,
+        "scanDurationMs": 5,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 0,
+        "heapUsedDeltaBytes": 1787176
+      },
+      {
+        "elapsedMs": 3.482250000000022,
+        "scanDurationMs": 4,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 573440,
+        "heapUsedDeltaBytes": 1812096
+      },
+      {
+        "elapsedMs": 3.258250000000089,
+        "scanDurationMs": 3,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 0,
+        "heapUsedDeltaBytes": 1786056
+      },
+      {
+        "elapsedMs": 3.207792000000154,
+        "scanDurationMs": 3,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 442368,
+        "heapUsedDeltaBytes": 1847816
+      },
+      {
+        "elapsedMs": 3.329250000000002,
+        "scanDurationMs": 3,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 0,
+        "heapUsedDeltaBytes": 1787392
+      },
+      {
+        "elapsedMs": 3.2850839999996424,
+        "scanDurationMs": 3,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 278528,
+        "heapUsedDeltaBytes": 1806752
+      },
+      {
+        "elapsedMs": 3.1900829999999587,
+        "scanDurationMs": 3,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 0,
+        "heapUsedDeltaBytes": 1787264
+      },
+      {
+        "elapsedMs": 3.2784169999999904,
+        "scanDurationMs": 4,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 458752,
+        "heapUsedDeltaBytes": 1806744
+      },
+      {
+        "elapsedMs": 3.0511249999999563,
+        "scanDurationMs": 3,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 0,
+        "heapUsedDeltaBytes": 1625208
+      },
+      {
+        "elapsedMs": 3.2437920000002123,
+        "scanDurationMs": 3,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 0,
+        "heapUsedDeltaBytes": 1650408
+      },
+      {
+        "elapsedMs": 3.2070420000000013,
+        "scanDurationMs": 4,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 0,
+        "heapUsedDeltaBytes": 1622496
+      },
+      {
+        "elapsedMs": 3.1392920000007507,
+        "scanDurationMs": 4,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 32768,
+        "heapUsedDeltaBytes": 1610648
+      },
+      {
+        "elapsedMs": 3.1117080000003625,
+        "scanDurationMs": 3,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 0,
+        "heapUsedDeltaBytes": 1576000
+      },
+      {
+        "elapsedMs": 3.1614159999999174,
+        "scanDurationMs": 3,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 16384,
+        "heapUsedDeltaBytes": 1551768
+      },
+      {
+        "elapsedMs": 3.1114589999997406,
+        "scanDurationMs": 3,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 0,
+        "heapUsedDeltaBytes": 1543816
+      }
+    ]
+  },
+  "invalidated": {
+    "n": 15,
+    "min": 345.7494999999999,
+    "median": 429.6728750000002,
+    "max": 892.7493340000001,
+    "rssDeltaBytes": {
+      "n": 15,
+      "min": 49152,
+      "median": 4800512,
+      "max": 56295424
+    },
+    "heapUsedDeltaBytes": {
+      "n": 15,
+      "min": -4573880,
+      "median": -1604584,
+      "max": 978056
+    },
+    "runs": [
+      {
+        "elapsedMs": 497.0520000000001,
+        "scanDurationMs": 497,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 27688960,
+        "heapUsedDeltaBytes": 583400
+      },
+      {
+        "elapsedMs": 371.21945800000003,
+        "scanDurationMs": 371,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 27492352,
+        "heapUsedDeltaBytes": -4573880
+      },
+      {
+        "elapsedMs": 390.559583,
+        "scanDurationMs": 391,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 29163520,
+        "heapUsedDeltaBytes": 775216
+      },
+      {
+        "elapsedMs": 359.1374999999998,
+        "scanDurationMs": 359,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 56295424,
+        "heapUsedDeltaBytes": -1604584
+      },
+      {
+        "elapsedMs": 380.0904170000001,
+        "scanDurationMs": 381,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 3260416,
+        "heapUsedDeltaBytes": -2014192
+      },
+      {
+        "elapsedMs": 345.7494999999999,
+        "scanDurationMs": 346,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 13467648,
+        "heapUsedDeltaBytes": -1715040
+      },
+      {
+        "elapsedMs": 442.53233299999965,
+        "scanDurationMs": 442,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 311296,
+        "heapUsedDeltaBytes": -1835824
+      },
+      {
+        "elapsedMs": 521.7246249999998,
+        "scanDurationMs": 521,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 4800512,
+        "heapUsedDeltaBytes": -1779096
+      },
+      {
+        "elapsedMs": 562.2662090000003,
+        "scanDurationMs": 562,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 11845632,
+        "heapUsedDeltaBytes": -4205864
+      },
+      {
+        "elapsedMs": 607.4156670000002,
+        "scanDurationMs": 607,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 1867776,
+        "heapUsedDeltaBytes": 978056
+      },
+      {
+        "elapsedMs": 892.7493340000001,
+        "scanDurationMs": 892,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 49152,
+        "heapUsedDeltaBytes": -4211264
+      },
+      {
+        "elapsedMs": 858.204291,
+        "scanDurationMs": 858,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 1032192,
+        "heapUsedDeltaBytes": 406896
+      },
+      {
+        "elapsedMs": 396.9491250000001,
+        "scanDurationMs": 397,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 7077888,
+        "heapUsedDeltaBytes": -1400376
+      },
+      {
+        "elapsedMs": 376.49866700000075,
+        "scanDurationMs": 377,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 1851392,
+        "heapUsedDeltaBytes": -1533384
+      },
+      {
+        "elapsedMs": 429.6728750000002,
+        "scanDurationMs": 429,
+        "turns": 50,
+        "providers": [
+          "claude",
+          "codex",
+          "dsh",
+          "pi"
+        ],
+        "totalCostUsd": 0.08519201600000001,
+        "rssDeltaBytes": 65536,
+        "heapUsedDeltaBytes": -1522560
+      }
+    ]
+  },
+  "warmup": {
+    "elapsedMs": 181.135667,
+    "scanDurationMs": 181,
+    "turns": 50,
+    "providers": [
+      "claude",
+      "codex",
+      "dsh",
+      "pi"
+    ],
+    "totalCostUsd": 0.08519201600000001,
+    "rssDeltaBytes": 80347136,
+    "heapUsedDeltaBytes": -487752
+  },
+  "checksum": {
+    "turnIds": [
+      "codex:rollout-2026-12-11T18-40-09-01a264b0-5eb5-7e32-b80c-ce700a4d328f:01a264b0-5f89-72a1-af99-a132ff615c21",
+      "codex:rollout-2026-12-11T18-39-16-01a264af-8f57-7452-8d4b-8382050d8b62:01a264af-902b-7742-ab3c-d41f619916a1",
+      "codex:rollout-2026-12-11T18-09-08-01a26493-f961-7620-a283-ae1526bcbae4:01a26493-f9fd-7a23-95b4-d58f7fc9db60",
+      "codex:rollout-2026-12-11T15-30-37-01a26402-d71f-72b0-b535-a901fe6b1ff4:01a26490-d24b-7dd0-b078-32e3f03d3da7",
+      "codex:rollout-2026-12-11T15-30-37-01a26402-d71f-72b0-b535-a901fe6b1ff4:01a2648e-8fec-7aa1-b6ca-713850ab45cc",
+      "codex:rollout-2026-12-11T15-30-37-01a26402-d71f-72b0-b535-a901fe6b1ff4:01a26437-1e5b-76c3-8648-8e9ddb273b9b",
+      "codex:rollout-2026-12-11T15-53-50-01a26418-1a92-7240-b3b6-9828c31ea55b:01a26432-d57a-7e63-a21a-b4756d8023ff",
+      "codex:rollout-2026-12-11T15-30-37-01a26402-d71f-72b0-b535-a901fe6b1ff4:01a26432-7c48-7bc0-a88d-b16c17a42964",
+      "codex:rollout-2026-12-11T15-30-37-01a26402-d71f-72b0-b535-a901fe6b1ff4:01a2642d-8f32-7382-88a7-8fd0966d73c8",
+      "codex:rollout-2026-12-11T16-00-55-01a2641e-9402-7cd1-a46d-04dcca12e76b:01a2641e-94bc-7242-aad6-e4fafa9432eb",
+      "codex:rollout-2026-12-11T16-00-55-01a2641e-9402-7512-b705-1e9df3a88bb9:01a2641e-94d7-79a0-a4d2-c673ffb6ea03",
+      "codex:rollout-2026-12-11T15-32-44-01a26404-c7f9-7542-9aab-abea763638b8:01a2640e-9c76-72b1-8410-1570fa942981",
+      "codex:rollout-2026-12-11T15-32-44-01a26404-c7f9-7542-9aab-abea763638b8:01a2640d-0368-7db0-8fc8-87c61ab1814d",
+      "codex:rollout-2026-12-11T15-32-44-01a26404-c7f9-7542-9aab-abea763638b8:01a2640b-7e3d-74f2-be1c-edacd6349e21",
+      "codex:rollout-2026-12-11T15-32-44-01a26404-c7f9-7542-9aab-abea763638b8:01a26409-756c-76c1-bd2a-394505ba5541",
+      "pi:01a25d83-debe-7177-9f5e-fa617346cefa:495b00d7",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:c2ef45df",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:01f31c73",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:a9770acc",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:f1c99e9e",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:2aa44f49",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:c50fcd4d",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:cc5cee72",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:131b5602",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:da83a7d0",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:d0961a87",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:7d9176aa",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:d6412b5e",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:a2c0c6cb",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:4df129a8",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:58cbf95c",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:cbd86c9b",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:7442a274",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:10eb1cbc",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:719ba39b",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:ecffd28d",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:dd0e6732",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:73ec9a49",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:2f27cd48",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:9317aa57",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:cb37735d",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:7f23a71e",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:c3261372",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:82f33098",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:992e563c",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:ce2a53df",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:d19097a0",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:f9006077",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:7e12e95f",
+      "pi:01a25a2f-6ab9-72b6-acb0-1aaf4dd0f7ca:801dd2bc"
+    ],
+    "summaries": {
+      "latestTurn": {
+        "id": "codex:rollout-2026-12-11T18-40-09-01a264b0-5eb5-7e32-b80c-ce700a4d328f:01a264b0-5f89-72a1-af99-a132ff615c21",
+        "provider": "codex",
+        "sessionId": "rollout-2026-12-11T18-40-09-01a264b0-5eb5-7e32-b80c-ce700a4d328f",
+        "model": "trae-cn/glm-5.3-flash-max",
+        "tokensPerSecond": 66.51329978432783,
+        "ttftMs": 20325.950439453125,
+        "decodeMs": 34775,
+        "durationMs": 66808,
+        "hitPct": 71.11276412747856,
+        "inputTokens": 12427,
+        "outputTokens": 2313,
+        "cacheReadTokens": 30592,
+        "cacheWriteTokens": 0,
+        "reasoningTokens": 431,
+        "costUsd": null,
+        "costEstimated": false,
+        "endedAt": 1796985682183,
+        "sourceFile": "rollout-2026-12-11T18-40-09-01a264b0-5eb5-7e32-b80c-ce700a4d328f.jsonl"
+      },
+      "activeProviders": [
+        "claude",
+        "codex",
+        "dsh",
+        "pi"
+      ],
+      "totalTurns": 50,
+      "avgTps": 88.72354448884035,
+      "avgHitPct": 94.26721102520885,
+      "totalCostUsd": 0.08519201600000001,
+      "scannedAt": 1796985686656,
+      "scanDurationMs": 181
+    }
+  }
+}

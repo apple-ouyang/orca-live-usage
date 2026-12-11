@@ -20,6 +20,7 @@ const MAX_ZSTD_FILE_BYTES = 4 * 1024 * 1024
 const MAX_SCAN_DEPTH = 4
 const MAX_ENTRIES_PER_DIR = 250
 const MAX_WATCH_DIRS_PER_ROOT = 128
+const MAX_HEAD_BYTES_FOR_CODEX_MODEL = 8 * 1024
 const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
 
 const CODEX_TOOL_ITEMS = new Set([
@@ -126,19 +127,28 @@ function readFirstJsonLine(filePath) {
 }
 
 /**
- * 读取 Codex rollout JSONL 前 256 KiB，定位初始模型；
- * 初始模型通常在 `session_meta` 与工具 schema 之后的 `turn_context` 记录中。
+ * 读取 Codex rollout JSONL 头部 8 KiB，定位首个模型字段；
+ * 该字段仅作为有界尾部解析的兜底种子。
  */
 export function readCodexInitialModel(filePath) {
   let fd
   try {
     fd = openSync(filePath, 'r')
-    const buf = Buffer.allocUnsafe(262144)
-    const n = readSync(fd, buf, 0, buf.length, 0)
-    if (n <= 0) {
+    const stat = fstatSync(fd)
+    const readSize = Math.min(stat.size, MAX_HEAD_BYTES_FOR_CODEX_MODEL)
+    const buf = Buffer.allocUnsafe(readSize)
+    let bytesRead = 0
+    while (bytesRead < readSize) {
+      const n = readSync(fd, buf, bytesRead, readSize - bytesRead, bytesRead)
+      if (n <= 0) {
+        break
+      }
+      bytesRead += n
+    }
+    if (bytesRead <= 0) {
       return null
     }
-    const text = buf.subarray(0, n).toString('utf8')
+    const text = buf.subarray(0, bytesRead).toString('utf8')
     const rawLines = text.split('\n')
     const limit = Math.min(rawLines.length, 40)
     for (let i = 0; i < limit; i++) {
@@ -151,14 +161,16 @@ export function readCodexInitialModel(filePath) {
         if (!parsed || typeof parsed !== 'object') {
           continue
         }
-        if (typeof parsed.payload?.model === 'string' && parsed.payload.model) {
-          return parsed.payload.model
+        const payloadModel = parsed.payload?.model
+        if (typeof payloadModel === 'string' && payloadModel) {
+          return payloadModel
         }
-        if (typeof parsed.model === 'string' && parsed.model) {
-          return parsed.model
+        const model = parsed.model
+        if (typeof model === 'string' && model) {
+          return model
         }
       } catch {
-        // 忽略 64 KiB 头部窗口中可能截断的最后一行。
+        // 忽略尾部窗口中可能截断的最后一行。
       }
     }
     return null
@@ -1094,11 +1106,7 @@ function dshRecordTime(record, edge) {
   return typeof record.time === 'number' && Number.isFinite(record.time) ? record.time : null
 }
 
-function decompressZstdFrames(buf) {
-  const decompress = zlib.zstdDecompressSync
-  if (typeof decompress !== 'function') {
-    return null
-  }
+function readZstdTailText(buf, maxTailBytes) {
   const positions = []
   let idx = 0
   for (;;) {
@@ -1112,27 +1120,23 @@ function decompressZstdFrames(buf) {
   if (positions.length === 0) {
     return null
   }
+
   const chunks = []
-  let i = 0
-  while (i < positions.length) {
-    const start = positions[i]
-    let decoded = null
-    for (let next = i + 1; next <= positions.length; next += 1) {
-      const end = next < positions.length ? positions[next] : buf.length
-      try {
-        decoded = decompress(buf.subarray(start, end))
-        i = next
-        break
-      } catch {
-        decoded = null
-      }
+  let total = 0
+  for (let i = positions.length - 1; i >= 0; i -= 1) {
+    const end = i + 1 < positions.length ? positions[i + 1] : buf.length
+    try {
+      const text = zlib.zstdDecompressSync(buf.subarray(positions[i], end)).toString('utf8')
+      chunks.unshift(text)
+      total += text.length
+    } catch {
+      continue
     }
-    if (!decoded) {
+    if (total >= maxTailBytes) {
       break
     }
-    chunks.push(decoded)
   }
-  return Buffer.concat(chunks).toString('utf8')
+  return total > 0 ? chunks.join('') : null
 }
 
 export function parseDshLines(lines, meta = {}) {
@@ -1243,20 +1247,49 @@ export function parseDshLines(lines, meta = {}) {
 
 function readDshFile(filePath, maxTailBytes) {
   if (filePath.endsWith('.zstd')) {
+    let fd
     const st = safeStat(filePath)
     if (!st || st.size <= 0 || st.size > MAX_ZSTD_FILE_BYTES) {
       return []
     }
-    let text
     try {
-      text = decompressZstdFrames(readFileSync(filePath))
+      fd = openSync(filePath, 'r')
     } catch {
       return []
+    }
+    let readSize = st.size
+    let readOffset = 0
+    if (readSize > maxTailBytes) {
+      readSize = maxTailBytes
+      readOffset = st.size - readSize
+    }
+    const buf = Buffer.allocUnsafe(readSize)
+    let bytesRead = 0
+    while (bytesRead < readSize) {
+      const n = readSync(fd, buf, bytesRead, readSize - bytesRead, readOffset + bytesRead)
+      if (n <= 0) {
+        break
+      }
+      bytesRead += n
+    }
+    let text
+    try {
+      text = readZstdTailText(buf.subarray(0, bytesRead), maxTailBytes)
+    } catch {
+      return []
+    } finally {
+      if (fd !== undefined) {
+        try {
+          closeSync(fd)
+        } catch {
+          // 忽略关闭错误。
+        }
+      }
     }
     if (!text) {
       return []
     }
-    const tailText = text.length > maxTailBytes ? text.slice(text.length - maxTailBytes) : text
+    const tailText = text.slice(Math.max(0, text.length - maxTailBytes))
     const lines = []
     for (const raw of tailText.split('\n')) {
       const trimmed = raw.trim()
