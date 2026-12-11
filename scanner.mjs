@@ -16,6 +16,7 @@ import {
 export const DEFAULT_MAX_RECENT_TURNS = 15
 export const DEFAULT_MAX_FILES_PER_PROVIDER = 8
 export const DEFAULT_MAX_TAIL_BYTES = 256 * 1024
+const DSH_MAX_TAIL_BYTES = 16 * 1024
 const MAX_ZSTD_FILE_BYTES = 4 * 1024 * 1024
 const MAX_SCAN_DEPTH = 4
 const MAX_ENTRIES_PER_DIR = 250
@@ -1579,7 +1580,7 @@ export function scanRecentTurns(options = {}) {
   for (const file of dshFiles) {
     const sessionId = basename(dirname(file.path))
     const turns = cachedParse(cache, `dsh:${file.path}`, file.mtimeMs, file.size, () => {
-      const lines = readDshFile(file.path, maxTailBytes)
+      const lines = readDshFile(file.path, Math.min(maxTailBytes, DSH_MAX_TAIL_BYTES))
       return parseDshLines(lines, {
         sessionId,
         sourceFile: file.path,

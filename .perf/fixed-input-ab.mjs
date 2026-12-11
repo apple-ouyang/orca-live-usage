@@ -49,26 +49,12 @@ const modules = { baseline: baseline.scanRecentTurns, optimized: optimized.scanR
 
 function normalize(result) {
   return {
-    activeProviders: result.summary.activeProviders,
-    totalTurns: result.summary.totalTurns,
-    totalCostUsd: result.summary.totalCostUsd,
-    avgTps: result.summary.avgTps,
-    avgHitPct: result.summary.avgHitPct,
-    turns: result.turns.map((turn) => ({
-      id: turn.id,
-      provider: turn.provider,
-      model: turn.model,
-      startedAt: turn.startedAt,
-      endedAt: turn.endedAt,
-      durationMs: turn.durationMs,
-      decodeMs: turn.decodeMs,
-      inputTokens: turn.inputTokens,
-      outputTokens: turn.outputTokens,
-      reasoningTokens: turn.reasoningTokens,
-      cacheReadTokens: turn.cacheReadTokens,
-      cacheWriteTokens: turn.cacheWriteTokens,
-      costUsd: turn.costUsd
-    }))
+    turns: result.turns,
+    summary: {
+      ...result.summary,
+      scannedAt: 0,
+      scanDurationMs: 0
+    }
   }
 }
 
