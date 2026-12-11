@@ -1181,6 +1181,21 @@ test('Codex mid-turn tail hydration recovers real timing/speed and skips bogus 0
   assert.equal(bare.length, 1)
   assert.equal(bare[0].durationMs, null)
 
+  // 有界尾部可能先收到无边界 token_count，随后才见到带 turn_id 的 item；
+  // 孤立计数必须并入真实回合，而不是留下不可测速的 call-1 伪回合。
+  const hydrated = parseCodexLines([lines[2], lines[0], lines[1]], {
+    sessionId: 'rollout-mid-1',
+    sourceFile: 'rollout-mid-1.jsonl',
+    initialModel: 'gpt-5.4'
+  })
+  assert.equal(hydrated.length, 1)
+  assert.equal(hydrated[0].id, 'codex:rollout-mid-1:turn-mid-1')
+  assert.equal(hydrated[0].outputTokens, 600)
+  assert.equal(hydrated[0].reasoningTokens, 400)
+  assert.equal(hydrated[0].decodeMs, 6000)
+  assert.equal(hydrated[0].tokensPerSecond, 100)
+  assert.equal(hydrated[0].durationMs, 6100)
+
   // readCodexInitialModel 跳过 session_meta 读取 turn_context
   withTempHome((home) => {
     const p = join(home, 'rollout.jsonl')

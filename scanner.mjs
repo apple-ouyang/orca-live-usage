@@ -485,6 +485,7 @@ export function parseCodexLines(lines, meta = {}) {
   let cumulativeReasoning = 0
   let openTurnKey = null
   let lastEventAt = 0
+  let provisionalCallKey = null
   const turns = new Map()
   const order = []
   const toolStarts = new Map()
@@ -516,6 +517,37 @@ export function parseCodexLines(lines, meta = {}) {
       order.push(key)
     }
     return turn
+  }
+
+  function adoptProvisionalCall(target) {
+    const provisional = provisionalCallKey ? turns.get(provisionalCallKey) : null
+    if (!provisional || provisional === target) {
+      return
+    }
+
+    if (!target.hasUsage && provisional.hasUsage) {
+      target.outputAtStart = provisional.outputAtStart
+      target.reasoningAtStart = provisional.reasoningAtStart
+      target.outputTokens = provisional.outputTokens
+      target.reasoningTokens = provisional.reasoningTokens
+      target.inputTokens = provisional.inputTokens
+      target.cacheReadTokens = provisional.cacheReadTokens
+      target.cacheWriteTokens = provisional.cacheWriteTokens
+      target.hasUsage = true
+    }
+    if (provisional.startedAt > 0 && (target.startedAt <= 0 || provisional.startedAt < target.startedAt)) {
+      target.startedAt = provisional.startedAt
+    }
+    if (provisional.lastTokenAt !== null && provisional.lastTokenAt > (target.lastTokenAt ?? 0)) {
+      target.lastTokenAt = provisional.lastTokenAt
+    }
+
+    turns.delete(provisional.key)
+    const orderIndex = order.indexOf(provisional.key)
+    if (orderIndex >= 0) {
+      order.splice(orderIndex, 1)
+    }
+    provisionalCallKey = null
   }
 
   for (const line of lines) {
@@ -573,9 +605,12 @@ export function parseCodexLines(lines, meta = {}) {
         let turnId = explicitTurnId && turns.has(explicitTurnId) ? explicitTurnId : openTurnKey
         if (!turnId && explicitTurnId) {
           // 有界尾部从回合中段开始；用 item_completed 补全回合信息。
-          ensureTurn(explicitTurnId, win[0], true)
+          const turn = ensureTurn(explicitTurnId, win[0], true)
+          adoptProvisionalCall(turn)
           openTurnKey = explicitTurnId
           turnId = explicitTurnId
+        } else if (turnId && provisionalCallKey) {
+          adoptProvisionalCall(turns.get(turnId))
         }
         const turn = turnId ? turns.get(turnId) : null
         if (turn) {
@@ -625,6 +660,9 @@ export function parseCodexLines(lines, meta = {}) {
       }
       const turnKey = openTurnKey ?? `call-${order.length + 1}`
       const turn = ensureTurn(turnKey, at ?? lastEventAt, openTurnKey === null)
+      if (!openTurnKey) {
+        provisionalCallKey = turnKey
+      }
       if (model && !turn.model) {
         turn.model = model
       }
