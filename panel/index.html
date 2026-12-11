@@ -90,6 +90,16 @@
         margin-bottom: 8px;
         transition: transform 120ms ease;
       }
+      .provider-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .provider-icon {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+      }
       .latest:hover {
         transform: translateY(-2px);
       }
@@ -249,6 +259,9 @@
         font: inherit;
         font-size: 11px;
         cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
       }
       .segment:hover:not(.active) {
         background: var(--surface-strong);
@@ -498,6 +511,13 @@
 
       var currentSnapshot = null
       var selectedProvider = 'all'
+      var PROVIDER_ICONS = {
+        claude: 'claude-code.svg',
+        codex: 'codex.svg',
+        grok: 'grok.svg',
+        pi: 'ui-square-terminal.svg',
+        dsh: 'ui-cpu.svg'
+      }
 
       var STRINGS = {
         en: {
@@ -730,6 +750,24 @@
         return node
       }
 
+      function providerIcon(provider) {
+        var iconFile = provider && PROVIDER_ICONS[String(provider).toLowerCase()]
+        if (!iconFile) return null
+        var image = el('img', 'provider-icon')
+        image.src = 'icons/' + iconFile
+        image.alt = ''
+        image.loading = 'lazy'
+        image.decoding = 'async'
+        return image
+      }
+
+      function createProviderBadge(provider) {
+        var badge = el('span', 'provider-badge')
+        badge.appendChild(providerIcon(provider))
+        badge.appendChild(document.createTextNode(provider))
+        return badge
+      }
+
       function renderLatest(snapshot, t) {
         latestCardEl.textContent = ''
         var summary = snapshot && snapshot.summary ? snapshot.summary : {}
@@ -742,7 +780,7 @@
 
         var top = el('div', 'latest-top')
         var idWrap = el('div', 'turn-id')
-        idWrap.appendChild(el('span', 'provider-badge', latest.provider))
+        idWrap.appendChild(createProviderBadge(latest.provider))
         idWrap.appendChild(el('span', 'model-name', latest.model || latest.sessionId))
         top.appendChild(idWrap)
         if (latest.endedAt != null) {
@@ -801,6 +839,8 @@
         agents.forEach(function (agent) {
           var pill = el('span', 'agent-pill')
           pill.appendChild(el('span', 'dot ' + (agent.state || '')))
+          var agentIcon = providerIcon(agent.agent)
+          if (agentIcon) pill.appendChild(agentIcon)
           var state = AGENT_STATES[agent.state] || agent.state || AGENT_STATES.idle
           var label = (agent.agent || agent.title || 'Agent') + ' · ' + state
           pill.appendChild(el('span', '', label))
@@ -824,8 +864,11 @@
         filtersEl.hidden = false
         var options = ['all'].concat(providers)
         options.forEach(function (name) {
-          var btn = el('button', 'segment' + (selectedProvider === name ? ' active' : ''), name === 'all' ? t.all : name)
+          var btn = el('button', 'segment' + (selectedProvider === name ? ' active' : ''))
           btn.type = 'button'
+          var filterIcon = providerIcon(name)
+          if (filterIcon) btn.appendChild(filterIcon)
+          btn.appendChild(document.createTextNode(name === 'all' ? t.all : name))
           btn.addEventListener('click', function () {
             selectedProvider = name
             render(currentSnapshot)
@@ -853,7 +896,7 @@
 
           var top = el('div', 'turn-top')
           var idWrap = el('div', 'turn-id')
-          idWrap.appendChild(el('span', 'provider-badge', turn.provider))
+          idWrap.appendChild(createProviderBadge(turn.provider))
           idWrap.appendChild(el('span', 'model-name', turn.model || turn.sessionId))
           top.appendChild(idWrap)
           var timeNode = el('span', 'turn-time', fmtTime(turn.endedAt, nowMs, t))

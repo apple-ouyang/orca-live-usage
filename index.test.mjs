@@ -115,6 +115,24 @@ test('metrics math computes hit rate, decode tok/s, interval unions, and cost es
   assert.equal(formatCostUsd(1.25, false), '$1.25')
 })
 
+test('panel provider icons use local SVGs and stable provider mapping', () => {
+  const html = readFileSync(join(PLUGIN_DIR, 'panel', 'index.html'), 'utf8')
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'))
+  assert.doesNotMatch(script, /img\.src\s*=\s*['"]https?:\/\//)
+  assert.match(script, /image\.src\s*=\s*['"]icons\//)
+
+  const iconFiles = [...script.matchAll(/['"]([a-z0-9-]+\.svg)['"]/g)].map((match) => match[1])
+  assert.ok(iconFiles.length > 0)
+  for (const iconFile of new Set(iconFiles)) {
+    assert.ok(existsSync(join(PLUGIN_DIR, 'panel', 'icons', iconFile)), iconFile)
+  }
+  assert.ok(script.includes("claude: 'claude-code.svg'"))
+  assert.ok(script.includes("codex: 'codex.svg'"))
+  assert.ok(script.includes("grok: 'grok.svg'"))
+  assert.ok(script.includes("pi: 'ui-square-terminal.svg'"))
+  assert.ok(script.includes("dsh: 'ui-cpu.svg'"))
+})
+
 test('parses Claude JSONL fixture with multi-block dedup, bookkeeping guard, and cost-state', () => {
   const t0 = Date.parse('2026-11-27T08:00:00.000Z')
   const lines = [
