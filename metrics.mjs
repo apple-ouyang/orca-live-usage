@@ -10,7 +10,7 @@ export function optionalNonNegativeNumber(value) {
 
 export function parseTimestampMs(value) {
   if (typeof value === 'number' && Number.isFinite(value)) {
-    // Handle Unix seconds vs milliseconds
+    // 区分 Unix 秒与毫秒。
     return value > 0 && value < 1e11 ? value * 1000 : value
   }
   if (typeof value === 'string' && value.length > 0) {
@@ -23,8 +23,8 @@ export function parseTimestampMs(value) {
 }
 
 /**
- * Cache hit rate = cacheRead / (freshInput + cacheRead + cacheWrite) * 100.
- * Returns null when prompt token denominator is 0.
+ * 缓存命中率 = cacheRead / (freshInput + cacheRead + cacheWrite) * 100。
+ * 提示 token 分母为 0 时返回 null。
  */
 export function computeHitRate(input, cacheRead, cacheWrite = 0) {
   const fresh = asNonNegativeNumber(input)
@@ -35,8 +35,7 @@ export function computeHitRate(input, cacheRead, cacheWrite = 0) {
 }
 
 /**
- * Decode speed in tokens/sec. Requires at least MIN_SAMPLE_MS to avoid
- * inflated rates from instant/buffered writes.
+ * 解码速度（token/s）。至少需要 MIN_SAMPLE_MS，避免瞬时或缓冲写入导致速度虚高。
  */
 export function computeDecodeTps(outputTokens, durationMs) {
   const out = asNonNegativeNumber(outputTokens)
@@ -48,8 +47,8 @@ export function computeDecodeTps(outputTokens, durationMs) {
 }
 
 /**
- * Union duration of half-open [start, end] millisecond intervals.
- * Prevents double-counting overlapping parallel tool calls or streams.
+ * 合并左闭右开毫秒区间 [start, end] 的持续时长。
+ * 避免并行工具调用或流式窗口重叠导致重复计数。
  */
 export function unionMs(intervals) {
   if (!Array.isArray(intervals) || intervals.length === 0) {
@@ -85,8 +84,7 @@ export function unionMs(intervals) {
 }
 
 /**
- * Conservative USD per-1M-token pricing table for cost estimation when a
- * provider does not log its own cost figure.
+ * 用于估算费用的保守 USD 每 100 万 token 价格表；Provider 未记录费用时使用。
  */
 const MODEL_PRICING_PER_1M = [
   { match: /claude[-_.]?(?:opus[-_.]?4|4[-_.]?opus|3[-_.]?opus)/i, input: 15, cacheRead: 1.5, cacheWrite: 18.75, output: 75 },
@@ -119,8 +117,8 @@ export function lookupModelPricing(model) {
 }
 
 /**
- * Estimates USD cost for one turn from known model pricing.
- * Returns null if the model is unknown or no tokens were billed.
+ * 根据已知模型价格估算单个回合的 USD 费用。
+ * 模型未知或没有计费 token 时返回 null。
  */
 export function estimateCostUsd(model, usage) {
   const pricing = lookupModelPricing(model)
@@ -211,17 +209,17 @@ export function formatTimeAgo(epochMs, nowMs = Date.now()) {
   }
   const diffMs = Math.max(0, nowMs - epochMs)
   if (diffMs < 60_000) {
-    return 'just now'
+    return '刚刚'
   }
   const mins = Math.floor(diffMs / 60_000)
   if (mins < 60) {
-    return `${mins}m ago`
+    return `${mins} 分钟前`
   }
   const hours = Math.floor(mins / 60)
   if (hours < 24) {
-    return `${hours}h ago`
+    return `${hours} 小时前`
   }
-  return `${Math.floor(hours / 24)}d ago`
+  return `${Math.floor(hours / 24)} 天前`
 }
 
 function localDateParts(ms, timeZone) {
@@ -266,10 +264,10 @@ export function formatLocalTime(epochMs, nowMs = Date.now(), options = {}) {
     return target.hhmm
   }
   if (dayDelta === 1) {
-    return `Tomorrow ${target.hhmm}`
+    return `明天 ${target.hhmm}`
   }
   if (dayDelta === -1) {
-    return `Yesterday ${target.hhmm}`
+    return `昨天 ${target.hhmm}`
   }
   if (target.year === current.year) {
     return `${target.monthStr}/${target.dayStr} ${target.hhmm}`
@@ -281,9 +279,9 @@ export function formatStatusBarState(snapshot, nowMs = Date.now(), formatOptions
   const latest = snapshot?.summary?.latestTurn ?? snapshot?.turns?.[0] ?? null
   if (!latest) {
     return {
-      text: 'Live: --',
+      text: '实时：--',
       tone: 'neutral',
-      tooltip: 'Live Usage Status: no recent local agent turns detected. Click to refresh.'
+      tooltip: '实时用量状态：未检测到近期本地 Agent 回合。点击刷新。'
     }
   }
 
@@ -295,10 +293,10 @@ export function formatStatusBarState(snapshot, nowMs = Date.now(), formatOptions
     parts.push(`${rounded} t/s`)
   }
   if (typeof latest.hitPct === 'number' && Number.isFinite(latest.hitPct)) {
-    parts.push(`${Math.round(latest.hitPct)}% hit`)
+    parts.push(`${Math.round(latest.hitPct)}% 命中`)
   }
   if (parts.length === 0) {
-    parts.push(`${formatCompactTokens(latest.outputTokens)} out`)
+    parts.push(`${formatCompactTokens(latest.outputTokens)} 输出`)
   }
 
   let tone = 'neutral'
@@ -323,17 +321,17 @@ export function formatStatusBarState(snapshot, nowMs = Date.now(), formatOptions
   const updatedAgo = updatedMs !== null ? formatTimeAgo(updatedMs, nowMs) : null
   const updatedLocal = updatedMs !== null ? formatLocalTime(updatedMs, nowMs, formatOptions) : null
   const updatedSuffix =
-    updatedAgo && updatedLocal ? ` · Updated ${updatedAgo} · ${updatedLocal}` : updatedAgo ? ` · Updated ${updatedAgo}` : ''
+    updatedAgo && updatedLocal ? ` · 更新于 ${updatedAgo} · ${updatedLocal}` : updatedAgo ? ` · 更新于 ${updatedAgo}` : ''
 
   const tooltipLines = [
-    `Live Usage (${latest.provider}${latest.model ? ` · ${latest.model}` : ''})${updatedSuffix}`,
-    `Speed: ${formatTps(latest.tokensPerSecond)}${latest.ttftMs != null ? ` · TTFT ${formatDurationMs(latest.ttftMs)}` : latest.durationMs != null ? ` · Dur ${formatDurationMs(latest.durationMs)}` : ''}`,
-    `Cache hit: ${formatHitPct(latest.hitPct)} · Out ${formatCompactTokens(latest.outputTokens)} · In ${formatCompactTokens(latest.inputTokens)} · Cached ${formatCompactTokens(latest.cacheReadTokens)}`
+    `实时用量（${latest.provider}${latest.model ? ` · ${latest.model}` : ''}）${updatedSuffix}`,
+    `速度：${formatTps(latest.tokensPerSecond)}${latest.ttftMs != null ? ` · 首字延迟 ${formatDurationMs(latest.ttftMs)}` : latest.durationMs != null ? ` · 耗时 ${formatDurationMs(latest.durationMs)}` : ''}`,
+    `缓存命中：${formatHitPct(latest.hitPct)} · 输出 ${formatCompactTokens(latest.outputTokens)} · 输入 ${formatCompactTokens(latest.inputTokens)} · 已缓存 ${formatCompactTokens(latest.cacheReadTokens)}`
   ]
   if (latest.costUsd != null && latest.costUsd > 0) {
-    tooltipLines.push(`Cost: ${formatCostUsd(latest.costUsd, latest.costEstimated)}`)
+    tooltipLines.push(`费用：${formatCostUsd(latest.costUsd, latest.costEstimated)}`)
   }
-  tooltipLines.push('Click to refresh')
+  tooltipLines.push('点击刷新')
 
   return {
     text: parts.join(' · '),

@@ -3,9 +3,9 @@
   "manifestVersion": 2,
   "execution": "trusted-worker",
   "id": "live-usage",
-  "name": "Live Usage",
+  "name": "实时用量",
   "version": "1.0.0",
-  "description": "Live decode speed (tok/s), cache-hit rate, TTFT, and recent turn cost across local AI coding agents (Claude Code, Codex, Pi, Grok, DSH, Droid) in Orca's status bar and sidebar panel.",
+  "description": "汇总本地 AI 编码 Agent（Claude Code、Codex、Pi、Grok、DSH、Droid）的实时解码速度、缓存命中率、首字延迟和近期回合费用，显示在 Orca 状态栏与侧边面板。",
   "author": {
     "name": "apple-ouyang",
     "url": "https://github.com/apple-ouyang"
@@ -16,7 +16,7 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "Live Usage sidebar panel for Orca showing decode tok/s, cache hit rate, TTFT, recent cost, and per-turn metrics across local coding agents"
+    "alt": "Orca 实时用量侧边面板，展示解码速度、缓存命中率、首字延迟、近期费用和各回合指标"
   },
   "engines": {
     "orca": ">=1.4.248"
@@ -27,10 +27,10 @@
     "statusBarItems": [
       {
         "id": "live-usage-pill",
-        "text": "Live: --",
+        "text": "实时：--",
         "icon": "activity",
         "tone": "neutral",
-        "tooltip": "Live agent decode speed, cache-hit rate, and recent turn usage. Click to refresh.",
+        "tooltip": "实时 Agent 解码速度、缓存命中率与近期回合用量。点击刷新。",
         "command": "refresh"
       }
     ],
@@ -42,7 +42,7 @@
     "panels": [
       {
         "id": "live-usage-panel",
-        "title": "Live Usage",
+        "title": "实时用量",
         "icon": "activity",
         "entry": "panel/index.html"
       }
@@ -50,15 +50,15 @@
     "commands": [
       {
         "id": "refresh",
-        "title": "Refresh Live Usage",
+        "title": "刷新实时用量",
         "when": "global"
       }
     ],
     "settings": [
       {
         "key": "uiLanguage",
-        "title": "Interface language",
-        "description": "Language for the Live Usage sidebar panel. Follow Orca uses Orca's UI locale automatically.",
+        "title": "界面语言",
+        "description": "实时用量侧边面板使用的语言。自动时默认使用简体中文，也可显式切换为英语。",
         "type": "string",
         "default": "auto",
         "enum": [
@@ -67,15 +67,15 @@
           "zh-CN"
         ],
         "enumLabels": [
-          "Follow Orca",
+          "自动（简体中文）",
           "English",
           "简体中文"
         ]
       },
       {
         "key": "pollIntervalSeconds",
-        "title": "Poll interval (seconds)",
-        "description": "Fallback interval for checking recently modified local agent session logs. File watchers refresh sooner when supported.",
+        "title": "轮询间隔（秒）",
+        "description": "检查最近修改的本地 Agent 会话日志的兜底间隔。支持文件监听时会更快刷新。",
         "type": "integer",
         "default": 60,
         "minimum": 60,
@@ -83,8 +83,8 @@
       },
       {
         "key": "maxRecentTurns",
-        "title": "Max recent turns",
-        "description": "Maximum number of recent measured turns shown in the Live Usage panel.",
+        "title": "最大最近回合数",
+        "description": "实时用量面板中显示的最近已测回合数量上限。",
         "type": "integer",
         "default": 15,
         "minimum": 5,

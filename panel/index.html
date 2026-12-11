@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Live Usage</title>
+    <title>实时用量</title>
     <style>
       :root {
         --good: #34d399;
@@ -243,17 +243,17 @@
   <body>
     <div class="header">
       <div class="title-wrap">
-        <h1 class="title" id="titleEl">Live Usage</h1>
-        <div class="subtitle" id="meta">Scanning local agent logs…</div>
+        <h1 class="title" id="titleEl">实时用量</h1>
+        <div class="subtitle" id="meta">正在扫描本地 Agent 会话日志…</div>
       </div>
-      <button class="btn" id="refreshBtn" type="button">Refresh</button>
+      <button class="btn" id="refreshBtn" type="button">刷新</button>
     </div>
 
     <div class="kpi-grid" id="kpis"></div>
     <div class="agents-strip" id="agents" hidden></div>
     <div class="filters" id="filters" hidden></div>
     <div class="turns" id="turns">
-      <div class="empty" id="loadingEl">Loading recent turns…</div>
+      <div class="empty" id="loadingEl">正在加载最近回合…</div>
     </div>
 
     <script>
@@ -355,8 +355,15 @@
       function resolveLang(snapshot) {
         var pref = snapshot && snapshot.config && snapshot.config.uiLanguage
         if (pref === 'en' || pref === 'zh-CN') return pref
-        var loc = String((window.orca && window.orca.locale) || navigator.language || '').toLowerCase()
-        return loc.indexOf('zh') === 0 ? 'zh-CN' : 'en'
+        return 'zh-CN'
+      }
+
+      var AGENT_STATES = {
+        working: '工作中',
+        waiting: '等待',
+        blocked: '阻塞',
+        done: '完成',
+        idle: '空闲'
       }
 
       function dict(snapshot) {
@@ -548,7 +555,8 @@
         agents.forEach(function (agent) {
           var pill = el('span', 'agent-pill')
           pill.appendChild(el('span', 'dot ' + (agent.state || '')))
-          var label = (agent.agent || agent.title || 'agent') + ' · ' + (agent.state || 'idle')
+          var state = AGENT_STATES[agent.state] || agent.state || AGENT_STATES.idle
+          var label = (agent.agent || agent.title || 'Agent') + ' · ' + state
           pill.appendChild(el('span', '', label))
           agentsEl.appendChild(pill)
         })
@@ -610,7 +618,7 @@
           var hitSpan = el('span', hitToneClass(turn.hitPct), t.hitPrefix + fmtHit(turn.hitPct))
           metrics.appendChild(hitSpan)
           if (turn.ttftMs != null) {
-            metrics.appendChild(el('span', '', 'TTFT ' + fmtDuration(turn.ttftMs)))
+            metrics.appendChild(el('span', '', t.ttft + ' ' + fmtDuration(turn.ttftMs)))
           }
           if (turn.decodeMs != null) {
             metrics.appendChild(el('span', '', t.decPrefix + fmtDuration(turn.decodeMs)))

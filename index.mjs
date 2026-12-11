@@ -16,6 +16,14 @@ const MIN_RECENT_TURNS = 5
 const MAX_RECENT_TURNS = 50
 const STATUS_CHANGE_DEBOUNCE_MS = 350
 const STATUS_BAR_ITEM_ID = 'live-usage-pill'
+const PROVIDER_LABELS = {
+  claude: 'Claude',
+  codex: 'Codex',
+  pi: 'Pi',
+  grok: 'Grok',
+  dsh: 'DSH',
+  droid: 'Droid'
+}
 const VALID_UI_LANGUAGES = new Set(['auto', 'en', 'zh-CN'])
 
 function normalizeUiLanguage(value) {
@@ -62,7 +70,7 @@ export function createLiveUsageController(orca, options = {}) {
         settings = response.settings
       }
     } catch {
-      // Fall back to defaults when settings are unavailable or uninitialized.
+      // 设置不可用或未初始化时回退到默认值。
     }
     config = {
       uiLanguage: normalizeUiLanguage(settings.uiLanguage),
@@ -114,7 +122,7 @@ export function createLiveUsageController(orca, options = {}) {
     try {
       orca.panels?.post('usage.updated', snapshot)
     } catch {
-      // Ignore if no panels are mounted or host bridge is unavailable.
+      // 没有已挂载面板或宿主桥不可用时忽略。
     }
   }
 
@@ -143,6 +151,9 @@ export function createLiveUsageController(orca, options = {}) {
         config: { ...config },
         reason
       }
+      snapshot.summary.activeProviders = snapshot.summary.activeProviders.map(
+        (provider) => PROVIDER_LABELS[provider] ?? provider
+      )
       latestSnapshot = snapshot
       await syncStatusBar(snapshot)
       broadcastToPanels(snapshot)
@@ -202,7 +213,7 @@ export function createLiveUsageController(orca, options = {}) {
     }
     const state = payload.state
     const mainState = payload.mainAgent?.state
-    // Trigger an immediate (briefly debounced) refresh whenever an agent completes or settles a turn.
+    // Agent 完成或结束回合时，立即触发一次短防抖刷新。
     if (state === 'done' || mainState === 'done' || state === 'waiting' || mainState === 'waiting') {
       scheduleDebouncedRefresh('agent.status.changed')
     }
@@ -287,7 +298,7 @@ export default async function activate(orca) {
     orca.commands.register('refresh', async () => {
       const snapshot = await activeController.refresh('command')
       const pill = formatStatusBarState(snapshot)
-      return `Live Usage: ${pill.text}`
+      return `实时用量：${pill.text}`
     })
   )
 
@@ -319,7 +330,7 @@ export function deactivate() {
     try {
       disposable?.dispose?.()
     } catch {
-      // Ignore cleanup errors on shutdown.
+      // 忽略关闭阶段的清理错误。
     }
   }
   activeDisposables = []

@@ -26,8 +26,8 @@ function isLogFileName(filename) {
 }
 
 /**
- * Watches the bounded provider directories already covered by scanRecentTurns.
- * Changes are merged until the directory activity has been quiet for one debounce window.
+ * 监听 scanRecentTurns 已覆盖的有界 Provider 日志目录。
+ * 目录活动静默超过一个防抖窗口后，合并并触发一次刷新。
  */
 export function createLogWatcher(options = {}) {
   const home = options.home
@@ -83,7 +83,7 @@ export function createLogWatcher(options = {}) {
     try {
       watcher.close()
     } catch {
-      // Ignore watchers closed by the platform while disposing.
+      // 忽略销毁期间已被平台关闭的监听器。
     }
   }
 

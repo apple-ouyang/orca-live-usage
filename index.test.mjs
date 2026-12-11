@@ -61,20 +61,23 @@ test('orca-plugin.json matches Manifest v2 requirements', () => {
   assert.equal(manifest.contributes.statusBarItems[0].id, 'live-usage-pill')
   assert.equal(manifest.contributes.statusBarItems[0].icon, 'activity')
   assert.equal(manifest.contributes.statusBarItems[0].command, 'refresh')
-  assert.equal(manifest.contributes.statusBarItems[0].text, 'Live: --')
+  assert.equal(manifest.contributes.statusBarItems[0].text, '实时：--')
 
   assert.deepEqual(manifest.contributes.events, [{ on: 'agent.status.changed' }])
 
   assert.equal(manifest.contributes.panels.length, 1)
   assert.equal(manifest.contributes.panels[0].id, 'live-usage-panel')
+  assert.equal(manifest.contributes.panels[0].title, '实时用量')
   assert.equal(manifest.contributes.panels[0].entry, 'panel/index.html')
   assert.ok(existsSync(join(PLUGIN_DIR, manifest.contributes.panels[0].entry)))
 
   assert.deepEqual(manifest.contributes.commands.map((c) => c.id), ['refresh'])
+  assert.equal(manifest.contributes.commands[0].title, '刷新实时用量')
 
   const settingsByKey = Object.fromEntries(manifest.contributes.settings.map((s) => [s.key, s]))
   assert.equal(settingsByKey.uiLanguage.default, 'auto')
   assert.deepEqual(settingsByKey.uiLanguage.enum, ['auto', 'en', 'zh-CN'])
+  assert.deepEqual(settingsByKey.uiLanguage.enumLabels, ['自动（简体中文）', 'English', '简体中文'])
   assert.equal(settingsByKey.pollIntervalSeconds.default, 60)
   assert.equal(settingsByKey.pollIntervalSeconds.minimum, 60)
   assert.equal(settingsByKey.pollIntervalSeconds.maximum, 120)
@@ -231,8 +234,8 @@ test('parses Codex JSONL fixture with OpenAI cache normalization and item window
   assert.equal(turn.inputTokens, 2000) // 10000 - 8000 cached
   assert.equal(turn.cacheReadTokens, 8000)
   assert.equal(turn.hitPct, 80)
-  assert.equal(turn.decodeMs, 2000) // 1000ms Reasoning + 1000ms AgentMessage
-  assert.equal(turn.ttftMs, 1000) // span 4000 - decode 2000 - tool 1000
+  assert.equal(turn.decodeMs, 2000) // 推理 1000ms + AgentMessage 1000ms
+  assert.equal(turn.ttftMs, 1000) // 总跨度 4000 - 解码 2000 - 工具 1000
   assert.equal(turn.tokensPerSecond, 200) // 400 / 2.0s
   assert.equal(turn.costEstimated, true)
   assert.ok(turn.costUsd > 0)
@@ -273,7 +276,7 @@ test('parses Grok, Pi, and DSH fixtures accurately', () => {
   assert.equal(grokTurns[0].costUsd, 0.025)
   assert.equal(grokTurns[0].costEstimated, false)
 
-  // Pi with statusline sample + aborted empty row skipped
+  // Pi 状态栏样本存在，空的中止回合被跳过
   const piSamples = new Map([
     ['pi-s1', [{ t: base + 3000, ttftMs: 800, decodeMs: 2000, out: 320 }]]
   ])
@@ -349,7 +352,7 @@ test('bounded tail reader drops partial leading line and scanRecentTurns reads m
     assert.ok(tail.lines.length > 0 && tail.lines.length < 10)
     assert.equal(tail.lines[tail.lines.length - 1].idx, 59)
 
-    // Bounded file count test
+    // 有界文件数量测试
     const dir = join(home, 'many')
     mkdirSync(dir, { recursive: true })
     for (let i = 0; i < 6; i += 1) {
@@ -363,7 +366,7 @@ test('bounded tail reader drops partial leading line and scanRecentTurns reads m
     assert.ok(newest[0].path.endsWith('f5.jsonl'))
     assert.ok(newest[2].path.endsWith('f3.jsonl'))
 
-    // Multi-provider scan including zstd DSH log
+    // 多 Provider 扫描，包括 zstd 压缩的 DSH 日志
     const base = 1_795_000_100_000
     writeJsonl(join(home, '.claude', 'projects', 'demo', 'c1.jsonl'), [
       { type: 'user', timestamp: new Date(base).toISOString(), message: { role: 'user', content: 'hi' } },
@@ -413,7 +416,7 @@ test('bounded tail reader drops partial leading line and scanRecentTurns reads m
 
 test('status bar formatter covers empty state, hit rate tones, and tooltip', () => {
   const empty = formatStatusBarState({ turns: [], summary: { latestTurn: null } })
-  assert.equal(empty.text, 'Live: --')
+  assert.equal(empty.text, '实时：--')
   assert.equal(empty.tone, 'neutral')
 
   const healthy = formatStatusBarState({
@@ -432,10 +435,10 @@ test('status bar formatter covers empty state, hit rate tones, and tooltip', () 
       }
     }
   })
-  assert.equal(healthy.text, '142 t/s · 92% hit')
+  assert.equal(healthy.text, '142 t/s · 92% 命中')
   assert.equal(healthy.tone, 'success')
   assert.match(healthy.tooltip, /codex · gpt-5-codex/)
-  assert.match(healthy.tooltip, /TTFT 1\.2s/)
+  assert.match(healthy.tooltip, /首字延迟 1\.2s/)
   assert.match(healthy.tooltip, /~\$0\.018/)
 
   const warn = formatStatusBarState({
@@ -443,7 +446,7 @@ test('status bar formatter covers empty state, hit rate tones, and tooltip', () 
       latestTurn: { provider: 'claude', tokensPerSecond: 62.5, hitPct: 68, inputTokens: 500, outputTokens: 100, cacheReadTokens: 1000 }
     }
   })
-  assert.equal(warn.text, '62.5 t/s · 68% hit')
+  assert.equal(warn.text, '62.5 t/s · 68% 命中')
   assert.equal(warn.tone, 'warning')
 
   const danger = formatStatusBarState({
@@ -575,22 +578,22 @@ test('controller refreshes on startup, command, panel request, and agent.status.
   assert.equal(scanCount, 1)
   assert.equal(statusUpdates.length, 1)
   assert.equal(statusUpdates[0].id, 'live-usage-pill')
-  assert.equal(statusUpdates[0].text, '120 t/s · 95% hit')
+  assert.equal(statusUpdates[0].text, '120 t/s · 95% 命中')
   assert.equal(panelPosts.length, 1)
   assert.equal(panelPosts[0].event, 'usage.updated')
 
-  // Working status does not schedule refresh
+  // 工作中状态不安排刷新
   controller.handleAgentStatusChanged({ state: 'working', paneKey: 'p1' })
   assert.equal(scheduledFn, null)
 
-  // Done status schedules debounced refresh
+  // 完成状态安排防抖刷新
   controller.handleAgentStatusChanged({ state: 'done', paneKey: 'p1', mainAgent: { state: 'done' } })
   assert.equal(typeof scheduledFn, 'function')
   await scheduledFn()
   assert.equal(scanCount, 2)
   assert.equal(statusUpdates.length, 2)
 
-  // Panel get returns cached snapshot without extra scan; refresh forces scan
+  // 面板读取返回缓存快照且不额外扫描；强制刷新会触发扫描
   const cached = await controller.getSnapshot()
   assert.equal(scanCount, 2)
   assert.equal(cached.activeAgents.length, 1)
@@ -599,14 +602,14 @@ test('controller refreshes on startup, command, panel request, and agent.status.
 
   controller.dispose()
 
-  // Smoke-test default activate/deactivate wiring
+  // 冒烟测试默认 activate/deactivate 接线
   await activate(mockOrca)
   assert.ok(eventHandlers.has('agent.status.changed'))
   assert.ok(commandHandlers.has('refresh'))
   assert.ok(panelHandlers.has('usage.get'))
   assert.ok(panelHandlers.has('usage.refresh'))
   const cmdResult = await commandHandlers.get('refresh')()
-  assert.match(cmdResult, /^Live Usage: /)
+  assert.match(cmdResult, /^实时用量：/)
   deactivate()
   assert.equal(eventHandlers.size, 0)
   assert.equal(commandHandlers.size, 0)
@@ -776,12 +779,12 @@ test('controller starts and disposes log watcher and scanner cache skips unchang
 test('live-usage time formatters, tooltip local time, and panel script stay Orca-aligned', () => {
   const nowMs = Date.parse('2026-11-29T03:30:00.000Z')
   const tz = { timeZone: 'Asia/Shanghai' }
-  assert.equal(formatTimeAgo(nowMs - 20_000, nowMs), 'just now')
-  assert.equal(formatTimeAgo(nowMs - 7 * 60_000, nowMs), '7m ago')
-  assert.equal(formatTimeAgo(nowMs - 3 * 3_600_000, nowMs), '3h ago')
-  assert.equal(formatTimeAgo(nowMs - 2 * 86_400_000, nowMs), '2d ago')
+  assert.equal(formatTimeAgo(nowMs - 20_000, nowMs), '刚刚')
+  assert.equal(formatTimeAgo(nowMs - 7 * 60_000, nowMs), '7 分钟前')
+  assert.equal(formatTimeAgo(nowMs - 3 * 3_600_000, nowMs), '3 小时前')
+  assert.equal(formatTimeAgo(nowMs - 2 * 86_400_000, nowMs), '2 天前')
   assert.equal(formatLocalTime(nowMs - 7 * 60_000, nowMs, tz), '11:23')
-  assert.equal(formatLocalTime(Date.parse('2026-11-28T15:10:00.000Z'), nowMs, tz), 'Yesterday 23:10')
+  assert.equal(formatLocalTime(Date.parse('2026-11-28T15:10:00.000Z'), nowMs, tz), '昨天 23:10')
   assert.equal(formatLocalTime(Date.parse('2026-11-26T01:05:00.000Z'), nowMs, tz), '11/26 09:05')
 
   const pill = formatStatusBarState(
@@ -802,7 +805,7 @@ test('live-usage time formatters, tooltip local time, and panel script stay Orca
     nowMs,
     tz
   )
-  assert.match(pill.tooltip, /Updated 7m ago · 11:23/)
+  assert.match(pill.tooltip, /更新于 7 分钟前 · 11:23/)
   assert.doesNotMatch(pill.tooltip, /T\d{2}:\d{2}:\d{2}/)
 
   const html = readFileSync(join(PLUGIN_DIR, 'panel', 'index.html'), 'utf8')
@@ -815,7 +818,7 @@ test('live-usage time formatters, tooltip local time, and panel script stay Orca
 
 test('Codex mid-turn tail hydration recovers real timing/speed and skips bogus 0ms durations', () => {
   const t0 = Date.parse('2026-12-01T04:40:00.000Z')
-  // Tail starts mid-turn (no task_started), with item_completed carrying turn_id + timestamps
+  // 尾部从回合中段开始（无 task_started），item_completed 带 turn_id 和时间戳
   const lines = [
     {
       timestamp: new Date(t0 + 4000).toISOString(),
@@ -866,12 +869,12 @@ test('Codex mid-turn tail hydration recovers real timing/speed and skips bogus 0
   assert.equal(turns[0].tokensPerSecond, 100)
   assert.equal(turns[0].durationMs, 6100)
 
-  // Standalone token_count without task_started or item_completed must not report 0ms duration
+  // 没有 task_started 或 item_completed 的独立 token_count 不得报告 0ms 时长
   const bare = parseCodexLines([lines[2]], { initialModel: 'gpt-5.4' })
   assert.equal(bare.length, 1)
   assert.equal(bare[0].durationMs, null)
 
-  // readCodexInitialModel scans past session_meta to turn_context
+  // readCodexInitialModel 跳过 session_meta 读取 turn_context
   withTempHome((home) => {
     const p = join(home, 'rollout.jsonl')
     writeJsonl(p, [

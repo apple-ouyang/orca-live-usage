@@ -33,8 +33,8 @@ const CODEX_TOOL_ITEMS = new Set([
 ])
 
 /**
- * Reads at most the trailing `maxBytes` of a JSONL file and parses each complete JSON object line.
- * When the file exceeds `maxBytes`, the first (possibly truncated) line is discarded cleanly.
+ * 最多读取 JSONL 文件尾部 `maxBytes`，并解析其中每行完整的 JSON 对象。
+ * 文件超过 `maxBytes` 时，完整丢弃第一条可能被截断的行。
  */
 export function readBoundedTailJsonl(filePath, maxBytes = DEFAULT_MAX_TAIL_BYTES) {
   let fd
@@ -77,7 +77,7 @@ export function readBoundedTailJsonl(filePath, maxBytes = DEFAULT_MAX_TAIL_BYTES
           lines.push(parsed)
         }
       } catch {
-        // Ignore torn/malformed trailing lines while an agent is mid-write.
+        // Agent 写入过程中忽略不完整或损坏的尾部行。
       }
     }
     return { lines, truncated, size, mtimeMs: stat.mtimeMs }
@@ -88,14 +88,14 @@ export function readBoundedTailJsonl(filePath, maxBytes = DEFAULT_MAX_TAIL_BYTES
       try {
         closeSync(fd)
       } catch {
-        // Ignore close errors.
+        // 忽略关闭错误。
       }
     }
   }
 }
 
 /**
- * Reads the first line of a JSONL file (up to 8 KiB) to extract header metadata like sessionId/model.
+ * 读取 JSONL 文件首行（最多 8 KiB），提取 sessionId 和模型等头部元数据。
  */
 function readFirstJsonLine(filePath) {
   let fd
@@ -119,15 +119,15 @@ function readFirstJsonLine(filePath) {
       try {
         closeSync(fd)
       } catch {
-        // Ignore close errors.
+        // 忽略关闭错误。
       }
     }
   }
 }
 
 /**
- * Reads up to the first 256 KiB of a Codex rollout JSONL file to locate the initial model
- * (typically emitted in a `turn_context` record after `session_meta` and tool schemas).
+ * 读取 Codex rollout JSONL 前 256 KiB，定位初始模型；
+ * 初始模型通常在 `session_meta` 与工具 schema 之后的 `turn_context` 记录中。
  */
 export function readCodexInitialModel(filePath) {
   let fd
@@ -158,7 +158,7 @@ export function readCodexInitialModel(filePath) {
           return parsed.model
         }
       } catch {
-        // Ignore truncated final line in the 64 KiB head window.
+        // 忽略 64 KiB 头部窗口中可能截断的最后一行。
       }
     }
     return null
@@ -169,7 +169,7 @@ export function readCodexInitialModel(filePath) {
       try {
         closeSync(fd)
       } catch {
-        // Ignore close errors.
+        // 忽略关闭错误。
       }
     }
   }
@@ -184,8 +184,8 @@ function safeStat(filePath) {
 }
 
 /**
- * Bounded directory traversal returning the newest matching files (by mtimeMs desc).
- * Caps recursion depth and per-directory entries so scanning never stalls on huge trees.
+ * 有界遍历目录，按修改时间倒序返回最新匹配文件。
+ * 限制递归深度和单目录条目数，避免大目录拖慢扫描。
  */
 export function findRecentFiles(rootDir, options = {}) {
   if (!existsSync(rootDir)) {
@@ -232,7 +232,7 @@ export function findRecentFiles(rootDir, options = {}) {
       }
     }
 
-    // Visit most recently modified subdirectories first, capping breadth at high depths.
+    // 优先访问最近修改的子目录，并在深层限制遍历宽度。
     subdirs.sort((a, b) => b.mtimeMs - a.mtimeMs)
     const dirLimit = depth === 0 ? Math.min(subdirs.length, 48) : Math.min(subdirs.length, 24)
     for (let i = 0; i < dirLimit; i += 1) {
@@ -246,9 +246,8 @@ export function findRecentFiles(rootDir, options = {}) {
 }
 
 /**
- * Returns a bounded list of directories that cover the same provider log tree as the scanner.
- * Directory-level watchers avoid attaching one watcher per log file while retaining the
- * scanner's depth and per-directory entry caps.
+ * 返回覆盖同一 Provider 日志树的有界目录列表。
+ * 目录级监听避免逐日志文件挂载监听器，同时保留扫描器的深度和单目录上限。
  */
 export function findWatchDirectories(rootDir, options = {}) {
   if (!existsSync(rootDir)) {
@@ -364,7 +363,7 @@ export function parseClaudeLines(lines, meta = {}) {
     }
 
     if (type !== 'assistant' || !message?.usage || typeof message.usage !== 'object') {
-      // Bookkeeping lines (attachment, progress, queue-operation, etc.) do not advance prevAt.
+      // 记账行（附件、进度、队列操作等）不推进 prevAt。
       continue
     }
 
@@ -573,7 +572,7 @@ export function parseCodexLines(lines, meta = {}) {
         const explicitTurnId = typeof payload.turn_id === 'string' && payload.turn_id ? payload.turn_id : null
         let turnId = explicitTurnId && turns.has(explicitTurnId) ? explicitTurnId : openTurnKey
         if (!turnId && explicitTurnId) {
-          // Bounded tail started mid-turn after task_started; hydrate the turn from item_completed.
+          // 有界尾部从回合中段开始；用 item_completed 补全回合信息。
           ensureTurn(explicitTurnId, win[0], true)
           openTurnKey = explicitTurnId
           turnId = explicitTurnId
@@ -630,10 +629,9 @@ export function parseCodexLines(lines, meta = {}) {
         turn.model = model
       }
       if (last) {
-        // OpenAI-style accounting includes cached_input_tokens inside input_tokens.
-        // Codex may emit duplicate token_count events for the same call; track the
-        // latest call's prompt/cache breakdown and use cumulative total_token_usage
-        // deltas (with last.output_tokens as fallback) for turn output.
+        // OpenAI 记账将 cached_input_tokens 包含在 input_tokens 内。
+        // Codex 可能对同一次调用发送重复 token_count；记录最近一次的提示/缓存拆分，
+        // 并用累计 total_token_usage 增量（必要时回退到 last.output_tokens）计算输出。
         const prompt = asNonNegativeNumber(last.input_tokens)
         const cacheRead = asNonNegativeNumber(last.cached_input_tokens)
         const cacheWrite = asNonNegativeNumber(last.cache_write_input_tokens)
@@ -683,8 +681,8 @@ export function parseCodexLines(lines, meta = {}) {
       span !== null && (turn.think.length > 0 || turn.out.length > 0)
         ? Math.max(0, span - decodeMs - toolMs)
         : null
-    // Only report Codex tok/s when item_completed provides a measured decode window;
-    // dividing by a multi-minute turn wall span would produce a misleading rate.
+    // 仅在 item_completed 提供实测解码窗口时报告 Codex tok/s；
+    // 用持续数分钟的回合总时长计算会产生误导性速度。
     const tps = hasMeasuredDecode ? computeDecodeTps(turn.outputTokens, decodeMs) : null
     const { costUsd, costEstimated } = finalizeTurnCost(turn.model ?? model, turn, null)
     results.push({
@@ -759,7 +757,7 @@ export function parsePiLines(lines, meta = {}) {
     const endedAt = at ?? parseTimestampMs(message.timestamp) ?? meta.fallbackMtimeMs ?? Date.now()
     const stepMs = prevAt !== null && endedAt >= prevAt ? endedAt - prevAt : null
 
-    // Empty/aborted settlements carry 0 tokens; advance cursor without recording a turn.
+    // 空回合或中止结算的 token 为 0；推进游标且不记录回合。
     if (input + cacheRead + cacheWrite + output === 0) {
       prevAt = endedAt
       continue
@@ -783,7 +781,7 @@ export function parsePiLines(lines, meta = {}) {
       reportedCost
     )
 
-    // Match Pi statusline sample (exact TTFT + pure decode window) by session and closest timestamp.
+    // 按会话和最近时间戳匹配 Pi 状态栏样本（精确首字延迟和纯解码窗口）。
     let matchedSample = null
     const sessionSamples = samplesBySession?.get(sessionId)
     if (sessionSamples && sessionSamples.length > 0) {
@@ -989,7 +987,7 @@ export function parseGrokSession(eventLines, ledgerRaw, meta = {}) {
     if (!turn || turn.turnNumber === null) {
       continue
     }
-    // Grok ledger numbers turns from 1 while events.jsonl numbers from 0.
+    // Grok ledger 从 1 开始编号，而 events.jsonl 从 0 开始编号。
     const ledger = ledgerByTurn.get(turn.turnNumber + 1)
     if (!ledger) {
       continue
@@ -1230,7 +1228,7 @@ function readDshFile(filePath, maxTailBytes) {
           lines.push(parsed)
         }
       } catch {
-        // Ignore partial line.
+        // 忽略不完整行。
       }
     }
     return lines
@@ -1252,7 +1250,7 @@ function readDroidSettingsFile(jsonlPath) {
         return parsed
       }
     } catch {
-      // Try .bak fallback on torn write.
+      // 写入不完整时尝试 .bak 回退。
     }
   }
   return null
@@ -1333,7 +1331,7 @@ function cachedParse(cache, key, mtimeMs, size, parseFn) {
   }
   const turns = parseFn()
   cache.set(key, { mtimeMs, size, turns })
-  // Bound cache size so long-running workers never accumulate stale file entries.
+  // 限制缓存大小，避免长期运行的 Worker 积累过期文件条目。
   if (cache.size > 200) {
     const oldestKey = cache.keys().next().value
     if (oldestKey !== undefined) {
@@ -1360,8 +1358,8 @@ export function defaultLogWatcherRoots(home) {
 }
 
 /**
- * Scans bounded sets of recently modified session logs across local AI coding agents.
- * Returns normalized turns sorted newest-first plus aggregate summary metrics.
+ * 扫描本地 AI 编码 Agent 中有界的最近修改会话日志集合。
+ * 返回按最新在前排序的规范化回合和汇总指标。
  */
 export function scanRecentTurns(options = {}) {
   const startedAt = Date.now()
@@ -1374,7 +1372,7 @@ export function scanRecentTurns(options = {}) {
   const allTurns = []
   const detectedProviders = new Set()
 
-  // 1. Claude: ~/.claude/projects/*/*.jsonl
+  // 1. Claude：~/.claude/projects/*/*.jsonl
   const claudeFiles = findRecentFiles(join(home, '.claude', 'projects'), {
     maxDepth: 2,
     maxFiles: maxFilesPerProvider,
@@ -1395,7 +1393,7 @@ export function scanRecentTurns(options = {}) {
     }
   }
 
-  // 2. Codex: ~/.codex/sessions/**/*.jsonl + archived_sessions
+  // 2. Codex：~/.codex/sessions/**/*.jsonl 和 archived_sessions
   const codexCandidates = [
     ...findRecentFiles(join(home, '.codex', 'sessions'), {
       maxDepth: 4,
@@ -1427,7 +1425,7 @@ export function scanRecentTurns(options = {}) {
     }
   }
 
-  // 3. Pi: ~/.pi/agent/sessions/*/*.jsonl (+ statusline-samples.jsonl)
+  // 3. Pi：~/.pi/agent/sessions/*/*.jsonl（含 statusline-samples.jsonl）
   const piFiles = findRecentFiles(join(home, '.pi', 'agent', 'sessions'), {
     maxDepth: 2,
     maxFiles: maxFilesPerProvider,
@@ -1464,7 +1462,7 @@ export function scanRecentTurns(options = {}) {
     }
   }
 
-  // 4. Grok: ~/.grok/sessions/<cwd>/<sid>/events.jsonl + usage.json
+  // 4. Grok：~/.grok/sessions/<cwd>/<sid>/events.jsonl 和 usage.json
   const grokFiles = findRecentFiles(join(home, '.grok', 'sessions'), {
     maxDepth: 3,
     maxFiles: maxFilesPerProvider,
@@ -1498,7 +1496,7 @@ export function scanRecentTurns(options = {}) {
     }
   }
 
-  // 5. DSH: ~/.dsh/sessions/*/<sid>/session.v<N>.jsonl(.zstd)
+  // 5. DSH：~/.dsh/sessions/*/<sid>/session.v<N>.jsonl(.zstd)
   const dshFiles = findRecentFiles(join(home, '.dsh', 'sessions'), {
     maxDepth: 3,
     maxFiles: maxFilesPerProvider,
@@ -1520,7 +1518,7 @@ export function scanRecentTurns(options = {}) {
     }
   }
 
-  // 6. Droid: ~/.factory/sessions/*/*.jsonl + <sid>.settings.json
+  // 6. Droid：~/.factory/sessions/*/*.jsonl 和 <sid>.settings.json
   const droidFiles = findRecentFiles(join(home, '.factory', 'sessions'), {
     maxDepth: 2,
     maxFiles: maxFilesPerProvider,
@@ -1546,7 +1544,7 @@ export function scanRecentTurns(options = {}) {
     }
   }
 
-  // Deduplicate by stable turn id and sort newest first.
+  // 按稳定回合 ID 去重并按最新在前排序。
   const deduped = new Map()
   for (const turn of allTurns) {
     const existing = deduped.get(turn.id)
