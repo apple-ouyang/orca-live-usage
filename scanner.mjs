@@ -674,16 +674,19 @@ export function parseCodexLines(lines, meta = {}) {
     const outMs = unionMs(turn.out)
     const toolMs = unionMs(turn.itemTool.length > 0 ? turn.itemTool : turn.pairTool)
     const decodeMs = thinkMs + outMs
-    const untimedReasoning = turn.reasoningTokens > 0 && thinkMs < MIN_SAMPLE_MS
-    const untimedOutput = turn.out.length === 0 && turn.outputTokens - turn.reasoningTokens > 0
-    const hasMeasuredDecode = decodeMs >= MIN_SAMPLE_MS && !untimedReasoning && !untimedOutput
+    const nonReasoningTokens = turn.outputTokens - turn.reasoningTokens
+    const reasoningTps = thinkMs >= MIN_SAMPLE_MS ? computeDecodeTps(turn.reasoningTokens, thinkMs) : null
+    const outputTps =
+      outMs >= MIN_SAMPLE_MS && nonReasoningTokens > 0 ? computeDecodeTps(nonReasoningTokens, outMs) : null
+    const combinedTps =
+      thinkMs >= MIN_SAMPLE_MS && outMs >= MIN_SAMPLE_MS
+        ? computeDecodeTps(turn.outputTokens, decodeMs)
+        : null
+    const tps = combinedTps !== null ? combinedTps : outputTps !== null ? outputTps : reasoningTps
     const ttftMs =
       span !== null && (turn.think.length > 0 || turn.out.length > 0)
         ? Math.max(0, span - decodeMs - toolMs)
         : null
-    // 仅在 item_completed 提供实测解码窗口时报告 Codex tok/s；
-    // 用持续数分钟的回合总时长计算会产生误导性速度。
-    const tps = hasMeasuredDecode ? computeDecodeTps(turn.outputTokens, decodeMs) : null
     const { costUsd, costEstimated } = finalizeTurnCost(turn.model ?? model, turn, null)
     results.push({
       id: `codex:${sessionId}:${turn.key}`,

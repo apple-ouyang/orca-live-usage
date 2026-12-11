@@ -33,6 +33,29 @@ import {
 
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 
+function codexItemCompleted(timestamp, turnId, itemType, startedAtMs, completedAtMs) {
+  return {
+    timestamp,
+    payload: {
+      type: 'item_completed',
+      turn_id: turnId,
+      started_at_ms: startedAtMs,
+      completed_at_ms: completedAtMs,
+      item: { type: itemType }
+    }
+  }
+}
+
+function codexTokenCount(timestamp, usage) {
+  return {
+    timestamp,
+    payload: {
+      type: 'token_count',
+      info: { total_token_usage: usage, last_token_usage: usage }
+    }
+  }
+}
+
 function withTempHome(fn) {
   const root = mkdtempSync(join(tmpdir(), 'orca-live-usage-'))
   try {
@@ -119,7 +142,7 @@ test('panel provider icons use local SVGs and stable provider mapping', () => {
   const html = readFileSync(join(PLUGIN_DIR, 'panel', 'index.html'), 'utf8')
   const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'))
   assert.doesNotMatch(script, /img\.src\s*=\s*['"]https?:\/\//)
-  assert.match(script, /image\.src\s*=\s*['"]icons\//)
+  assert.match(script, /fetch\('icons\/' \+ iconFile/)
 
   const iconFiles = [...script.matchAll(/['"]([a-z0-9-]+\.svg)['"]/g)].map((match) => match[1])
   assert.ok(iconFiles.length > 0)
@@ -259,6 +282,58 @@ test('parses Codex JSONL fixture with OpenAI cache normalization and item window
   assert.equal(turn.tokensPerSecond, 200) // 400 / 2.0s
   assert.equal(turn.costEstimated, true)
   assert.ok(turn.costUsd > 0)
+})
+
+test('Codex speed accepts measurable AgentMessage with short Reasoning window', () => {
+  const base = 1_795_000_020_000
+  const usage = { output_tokens: 400, reasoning_output_tokens: 200 }
+  const turns = parseCodexLines(
+    [
+      codexItemCompleted(base + 120, 'short-think', 'Reasoning', base, base + 100),
+      codexItemCompleted(base + 1500, 'short-think', 'AgentMessage', base + 100, base + 1500),
+      codexTokenCount(base + 1700, usage)
+    ],
+    { initialModel: 'gpt-5-codex' }
+  )
+
+  assert.equal(turns.length, 1)
+  assert.equal(turns[0].reasoningTokens, 200)
+  assert.equal(turns[0].outputTokens, 400)
+  assert.equal(turns[0].decodeMs, 1500)
+  assert.equal(turns[0].tokensPerSecond, 142.85714285714286)
+})
+
+test('Codex speed accepts measurable Reasoning without AgentMessage window', () => {
+  const base = 1_795_000_030_000
+  const usage = { output_tokens: 180, reasoning_output_tokens: 180 }
+  const turns = parseCodexLines(
+    [
+      codexItemCompleted(base + 1000, 'think-only', 'Reasoning', base, base + 1000),
+      codexTokenCount(base + 1100, usage)
+    ],
+    { initialModel: 'gpt-5-codex' }
+  )
+
+  assert.equal(turns.length, 1)
+  assert.equal(turns[0].decodeMs, 1000)
+  assert.equal(turns[0].tokensPerSecond, 180)
+})
+
+test('Codex speed stays null when no decode window reaches minimum sample', () => {
+  const base = 1_795_000_040_000
+  const usage = { output_tokens: 300, reasoning_output_tokens: 100 }
+  const turns = parseCodexLines(
+    [
+      codexItemCompleted(base + 100, 'no-window', 'Reasoning', base, base + 100),
+      codexItemCompleted(base + 200, 'no-window', 'AgentMessage', base + 100, base + 200),
+      codexTokenCount(base + 300, usage)
+    ],
+    { initialModel: 'gpt-5-codex' }
+  )
+
+  assert.equal(turns.length, 1)
+  assert.equal(turns[0].decodeMs, 200)
+  assert.equal(turns[0].tokensPerSecond, null)
 })
 
 test('parses Grok, Pi, and DSH fixtures accurately', () => {
@@ -834,6 +909,10 @@ test('live-usage time formatters, tooltip local time, and panel script stay Orca
   assert.doesNotThrow(() => new Function(match[1]))
   assert.match(html, /fmtTimeAgo/)
   assert.match(html, /fmtLocalTime/)
+  assert.match(html, /DOMParser/)
+  assert.match(html, /currentColor/)
+  assert.doesNotMatch(html, /provider-icon\s*\+\s*\(?MONOCHROME_ICONS/)
+  assert.doesNotMatch(html, /image\.src\s*=\s*'icons\//)
 })
 
 test('Codex mid-turn tail hydration recovers real timing/speed and skips bogus 0ms durations', () => {

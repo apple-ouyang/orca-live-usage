@@ -101,7 +101,12 @@
         flex-shrink: 0;
       }
       .provider-icon.monochrome {
-        color: var(--orca-secondary-foreground, var(--orca-foreground, #1f2937));
+        color: var(--orca-foreground, #e5e7eb);
+      }
+      @media (prefers-color-scheme: light) {
+        .provider-icon.monochrome {
+          color: var(--orca-foreground, #1f2937);
+        }
       }
       .latest:hover {
         transform: translateY(-2px);
@@ -494,6 +499,68 @@
         pi: true,
         dsh: false
       }
+      var iconCache = {}
+
+      function sanitizeInlineIcon(svgText, providerKey) {
+        try {
+          var parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml')
+          var root = parsed.documentElement
+          if (!root || root.nodeName !== 'svg' || parsed.getElementsByTagName('parsererror').length > 0) return null
+          var tags = [root.nodeName].concat(Array.from(root.getElementsByTagName('*')).map(function (node) {
+            return node.nodeName
+          }))
+          var allowed = new Set(['svg', 'g', 'defs', 'path', 'circle', 'ellipse', 'line', 'polygon', 'polyline', 'rect'])
+          if (!tags.every(function (tag) { return allowed.has(tag) })) return null
+          var attributes = new Set([
+            'viewBox', 'width', 'height', 'fill', 'stroke', 'fill-rule', 'clip-rule', 'stroke-width',
+            'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'stroke-dashoffset', 'opacity',
+            'fill-opacity', 'stroke-opacity', 'transform', 'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'points'
+          ])
+          var nodes = [root].concat(Array.from(root.getElementsByTagName('*')))
+          for (var i = 0; i < nodes.length; i += 1) {
+            Array.from(nodes[i].attributes).forEach(function (attr) {
+              if (attr.name === 'xmlns' || attr.name === 'xmlns:xlink' || attributes.has(attr.name)) return
+              nodes[i].removeAttribute(attr.name)
+            })
+            if (MONOCHROME_ICONS[providerKey]) {
+              if (nodes[i].getAttribute('fill') && nodes[i].getAttribute('fill') !== 'none') {
+                nodes[i].setAttribute('fill', 'currentColor')
+              } else if (nodes[i].getAttribute('stroke') && nodes[i].getAttribute('stroke') !== 'none') {
+                nodes[i].setAttribute('stroke', 'currentColor')
+              }
+            }
+          }
+          if (MONOCHROME_ICONS[providerKey] && !root.getAttribute('fill') && !root.getAttribute('stroke')) {
+            root.setAttribute('fill', 'currentColor')
+          }
+          return document.importNode(root, true)
+        } catch (err) {
+          return null
+        }
+      }
+
+      function loadInlineIcon(iconFile, providerKey, iconNode) {
+        if (iconCache[iconFile]) {
+          iconNode.appendChild(iconCache[iconFile].cloneNode(true))
+          return
+        }
+        fetch('icons/' + iconFile, { credentials: 'omit' })
+          .then(function (response) {
+            if (!response.ok) return Promise.reject(new Error('icon request failed: ' + response.status))
+            return response.text()
+          })
+          .then(function (text) {
+            var parsed = sanitizeInlineIcon(text, providerKey)
+            if (!parsed) return
+            parsed.classList.add('provider-icon')
+            if (MONOCHROME_ICONS[providerKey]) parsed.classList.add('monochrome')
+            parsed.setAttribute('aria-hidden', 'true')
+            iconCache[iconFile] = parsed
+            iconNode.textContent = ''
+            iconNode.appendChild(parsed.cloneNode(true))
+          })
+          .catch(function () {})
+      }
       var PROVIDER_LABELS = {
         claude: 'Claude',
         codex: 'Codex',
@@ -729,12 +796,9 @@
         var providerKey = normalizeProviderKey(provider)
         var iconFile = provider && PROVIDER_ICONS[providerKey]
         if (!iconFile) return null
-        var image = el('img', 'provider-icon' + (MONOCHROME_ICONS[providerKey] ? ' monochrome' : ''))
-        image.src = 'icons/' + iconFile
-        image.alt = ''
-        image.loading = 'lazy'
-        image.decoding = 'async'
-        return image
+        var wrapper = el('span', 'provider-icon-slot')
+        loadInlineIcon(iconFile, providerKey, wrapper)
+        return wrapper
       }
 
       function normalizeProviderKey(provider) {
