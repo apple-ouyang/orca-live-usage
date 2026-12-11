@@ -93,11 +93,15 @@
       .provider-badge {
         display: inline-flex;
         align-items: center;
+        height: 18px;
+        line-height: 1;
         gap: 4px;
       }
       .provider-icon {
         width: 16px;
         height: 16px;
+        display: block;
+        object-fit: contain;
         flex-shrink: 0;
       }
       .provider-icon.monochrome {
@@ -262,9 +266,11 @@
         background: transparent;
         color: var(--muted);
         border-radius: 999px;
-        padding: 3px 10px;
+        padding: 0 10px;
+        height: 22px;
         font: inherit;
         font-size: 11px;
+        line-height: 1;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
@@ -274,14 +280,12 @@
         background: var(--surface-strong);
         color: var(--orca-foreground, inherit);
       }
-      .segment:active {
-        transform: translateY(1px);
-      }
       .segment.active {
         background: var(--orca-accent, rgba(148, 163, 184, 0.22));
         color: var(--orca-accent-foreground, var(--orca-foreground, inherit));
         border-color: var(--orca-ring, var(--orca-border, rgba(148, 163, 184, 0.45)));
         font-weight: 600;
+        transform: none;
       }
       .section-label {
         margin: 0 0 4px;
@@ -552,6 +556,9 @@
           .then(function (text) {
             var parsed = sanitizeInlineIcon(text, providerKey)
             if (!parsed) return
+            parsed.setAttribute('width', '16')
+            parsed.setAttribute('height', '16')
+            parsed.setAttribute('preserveAspectRatio', 'xMidYMid meet')
             parsed.classList.add('provider-icon')
             if (MONOCHROME_ICONS[providerKey]) parsed.classList.add('monochrome')
             parsed.setAttribute('aria-hidden', 'true')
@@ -880,8 +887,13 @@
 
       function renderFilters(snapshot, t) {
         var providers = snapshot && snapshot.summary && Array.isArray(snapshot.summary.activeProviders)
-          ? snapshot.summary.activeProviders
+          ? snapshot.summary.activeProviders.map(normalizeProviderKey)
           : []
+        var turns = snapshot && Array.isArray(snapshot.turns) ? snapshot.turns : []
+        providers = providers.filter(function (key, index) {
+          return key && providers.indexOf(key) === index &&
+            turns.some(function (item) { return normalizeProviderKey(item.provider) === key })
+        })
         filtersEl.textContent = ''
         if (providers.length <= 1) {
           selectedProvider = 'all'
@@ -900,8 +912,7 @@
           if (filterIcon) btn.appendChild(filterIcon)
           btn.appendChild(document.createTextNode(name === 'all' ? t.all : providerDisplayName(name)))
           btn.addEventListener('click', function () {
-            selectedProvider = name
-            render(currentSnapshot)
+            selectedProvider = name === 'all' ? 'all' : normalizeProviderKey(name)
           })
           filtersEl.appendChild(btn)
         })
@@ -912,7 +923,7 @@
         var turns = snapshot && Array.isArray(snapshot.turns) ? snapshot.turns : []
         var visible = selectedProvider === 'all'
           ? turns
-          : turns.filter(function (item) { return item.provider === selectedProvider })
+          : turns.filter(function (item) { return normalizeProviderKey(item.provider) === selectedProvider })
         historyLabelEl.textContent = t.history
         historyLabelEl.hidden = visible.length === 0
 

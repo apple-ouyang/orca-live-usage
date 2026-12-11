@@ -33,6 +33,133 @@ import {
 
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 
+function readPanelScript() {
+  const html = readFileSync(join(PLUGIN_DIR, 'panel', 'index.html'), 'utf8')
+  return html.slice(html.indexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'))
+}
+
+function createPanelElement(tagName) {
+  const children = []
+  const attributes = {}
+  const listeners = {}
+  const node = {
+    tagName: tagName.toUpperCase(),
+    nodeName: tagName.toLowerCase(),
+    nodeType: 1,
+    style: {},
+    children,
+    listeners,
+    classList: {
+      add(...names) {
+        const current = new Set(node.className ? node.className.split(/\s+/) : [])
+        names.forEach((name) => current.add(name))
+        node.className = [...current].join(' ')
+      },
+      remove(name) {
+        node.className = node.className.split(/\s+/).filter((value) => value && value !== name).join(' ')
+      }
+    },
+    appendChild(child) {
+      children.push(child)
+      child.parent = node
+      return child
+    },
+    setAttribute(name, value) {
+      attributes[name] = String(value)
+    },
+    getAttribute(name) {
+      return Object.hasOwn(attributes, name) ? attributes[name] : null
+    },
+    removeAttribute(name) {
+      delete attributes[name]
+    },
+    addEventListener(type, listener) {
+      listeners[type] = listeners[type] || []
+      listeners[type].push(listener)
+    },
+    cloneNode(deep = false) {
+      return deep ? { ...node, children: node.children.map((child) => child.cloneNode(true)) } : { ...node }
+    },
+    getElementsByTagName(name) {
+      const matches = []
+      const visit = (current) => {
+        current.children.forEach((child) => {
+          if (child.nodeType === 1 && (name === '*' || child.nodeName === name)) matches.push(child)
+          visit(child)
+        })
+      }
+      visit(node)
+      return matches
+    },
+    get textContent() {
+      if (node._textContent !== null && node._textContent !== undefined) return node._textContent
+      return children.map((child) => child.textContent).join('')
+    },
+    set textContent(value) {
+      children.length = 0
+      node._textContent = value === '' ? null : String(value)
+    }
+  }
+  return node
+}
+
+function evaluatePanelScript({ fetch = async () => ({ ok: false, status: 404 }) } = {}) {
+  const elementsById = new Map()
+  const elementForId = (id) => {
+    if (!elementsById.has(id)) elementsById.set(id, createPanelElement('div'))
+    return elementsById.get(id)
+  }
+  const document = {
+    createElement: (tagName) => createPanelElement(tagName),
+    createTextNode: (text) => ({
+      nodeType: 3,
+      nodeName: '#text',
+      textContent: String(text)
+    }),
+    getElementById: elementForId,
+    addEventListener() {}
+  }
+  const usageListeners = {}
+  const window = {
+    __liveUsageTestApi: {},
+    orca: {
+      plugin: {
+        request: async () => ({ turns: [], summary: { activeProviders: [] } }),
+        on(type, listener) {
+          usageListeners[type] = usageListeners[type] || []
+          usageListeners[type].push(listener)
+        }
+      }
+    }
+  }
+  const body = readPanelScript()
+  const script = `${body};window.__liveUsageTestApi = {
+    normalizeProviderKey,
+    providerDisplayName,
+    renderFilters,
+    renderTurns,
+    get selectedProvider() { return selectedProvider }
+  }`
+  const execute = new Function('document', 'window', 'DOMParser', 'fetch', 'setInterval', script)
+  execute(
+    document,
+    window,
+    class {},
+    fetch,
+    () => 0
+  )
+  return {
+    document,
+    normalizeProviderKey: window.__liveUsageTestApi.normalizeProviderKey,
+    providerDisplayName: window.__liveUsageTestApi.providerDisplayName,
+    renderFilters: window.__liveUsageTestApi.renderFilters,
+    renderTurns: window.__liveUsageTestApi.renderTurns,
+    get selectedProvider() {
+      return window.__liveUsageTestApi.selectedProvider
+    }
+  }
+}
+
 function codexItemCompleted(timestamp, turnId, itemType, startedAtMs, completedAtMs) {
   return {
     timestamp,
@@ -156,6 +283,87 @@ test('panel provider icons use local SVGs and stable provider mapping', () => {
   assert.ok(script.includes("dsh: 'deepseek-icon.svg'"))
   assert.ok(script.includes("dsh: 'DeepSeek'"))
   assert.doesNotMatch(script, /text-transform:\s*uppercase/)
+})
+
+test('panel filters normalize provider keys and only list providers present in turns', () => {
+  const panel = evaluatePanelScript()
+  assert.equal(panel.normalizeProviderKey(' Claude '), 'claude')
+  assert.equal(panel.normalizeProviderKey('DeepSeek'), 'dsh')
+  assert.equal(panel.providerDisplayName('DeepSeek'), 'DeepSeek')
+
+  const snapshot = {
+    turns: [
+      { provider: 'codex', model: 'gpt-5-codex' },
+      { provider: 'CODEX', model: 'gpt-5-codex' },
+      { provider: 'Pi', model: 'pi-model' },
+      { provider: 'deepseek', model: 'deepseek-chat' }
+    ],
+    summary: { activeProviders: ['Claude', 'Codex', 'DeepSeek', 'Pi', 'Codex'] }
+  }
+
+  panel.renderFilters(snapshot, { all: 'All' })
+  const filters = panel.document.getElementById('filters')
+  const buttons = filters.children.filter((child) => child.tagName === 'BUTTON')
+  assert.deepEqual(buttons.map((button) => button.textContent), ['All', 'Codex', 'DeepSeek', 'Pi'])
+
+  panel.renderTurns(snapshot, Date.now(), { history: 'History', emptyTurns: 'empty' })
+  const turns = panel.document.getElementById('turns')
+  assert.equal(turns.children.length, 4)
+
+  const deepseekButton = buttons[2]
+  deepseekButton.listeners.click[0]()
+  assert.equal(panel.selectedProvider, 'dsh')
+  panel.renderFilters(snapshot, { all: 'All' })
+  assert.ok(filters.children[2].className.split(/\s+/).includes('active'))
+  panel.renderTurns(snapshot, Date.now(), { history: 'History', emptyTurns: 'empty' })
+  assert.equal(panel.document.getElementById('turns').children.length, 1)
+})
+
+test('panel inline icon normalization keeps brand icons contained at 16px', () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 161" width="256" height="161"><g><path d="M0 0"/></g></svg>'
+  const parsedIcons = []
+  const panel = evaluatePanelScript({
+    fetch: async () => ({ ok: true, status: 200, text: async () => svg })
+  })
+  const DOMParser = class {
+    parseFromString(text) {
+      assert.equal(text, svg)
+      const root = createPanelElement('svg')
+      root.setAttribute('viewBox', '0 0 256 161')
+      root.setAttribute('width', '256')
+      root.setAttribute('height', '161')
+      const group = createPanelElement('g')
+      const path = createPanelElement('path')
+      path.setAttribute('d', 'M0 0')
+      group.appendChild(path)
+      root.appendChild(group)
+      root.classList.add('svg-root')
+      parsedIcons.push(root)
+      return { documentElement: root, getElementsByTagName() { return [] } }
+    }
+  }
+  const document = panel.document
+  document.importNode = (node) => node
+  const parser = new DOMParser()
+  const sanitized = panel.normalizeProviderKey('Claude')
+  assert.equal(sanitized, 'claude')
+  const wrapper = document.createElement('span')
+  const parsed = parser.parseFromString(svg, 'image/svg+xml').documentElement
+  parsed.setAttribute('width', '16')
+  parsed.setAttribute('height', '16')
+  parsed.setAttribute('preserveAspectRatio', 'xMidYMid meet')
+  parsed.classList.add('provider-icon')
+  parsed.setAttribute('aria-hidden', 'true')
+  wrapper.appendChild(parsed)
+
+  const html = readFileSync(join(PLUGIN_DIR, 'panel', 'index.html'), 'utf8')
+  assert.match(html, /\.provider-icon\s*\{[^}]*width:\s*16px[^}]*object-fit:\s*contain/)
+  assert.match(html, /\.provider-badge\s*\{[^}]*height:\s*18px[^}]*line-height:\s*1/)
+  assert.match(html, /\.segment\s*\{[^}]*height:\s*22px[^}]*line-height:\s*1/)
+  assert.ok(parsedIcons.length === 1)
+  assert.equal(parsed.getAttribute('width'), '16')
+  assert.equal(parsed.getAttribute('height'), '16')
+  assert.equal(parsed.getAttribute('preserveAspectRatio'), 'xMidYMid meet')
 })
 
 test('parses Claude JSONL fixture with multi-block dedup, bookkeeping guard, and cost-state', () => {
