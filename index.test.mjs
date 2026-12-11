@@ -127,10 +127,10 @@ test('panel provider icons use local SVGs and stable provider mapping', () => {
     assert.ok(existsSync(join(PLUGIN_DIR, 'panel', 'icons', iconFile)), iconFile)
   }
   assert.ok(script.includes("claude: 'claude-code.svg'"))
-  assert.ok(script.includes("codex: 'codex.svg'"))
+  assert.ok(script.includes("codex: 'openai-icon.svg'"))
   assert.ok(script.includes("grok: 'grok.svg'"))
-  assert.ok(script.includes("pi: 'ui-square-terminal.svg'"))
-  assert.ok(script.includes("dsh: 'ui-cpu.svg'"))
+  assert.ok(script.includes("pi: 'ui-terminal.svg'"))
+  assert.ok(script.includes("dsh: 'ui-file-terminal.svg'"))
 })
 
 test('parses Claude JSONL fixture with multi-block dedup, bookkeeping guard, and cost-state', () => {

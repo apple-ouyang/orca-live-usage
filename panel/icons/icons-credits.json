@@ -12,18 +12,6 @@
     "markUrl": "https://claude.com/product/claude-code"
   },
   {
-    "file": "codex.svg",
-    "icon": "logos:codex",
-    "name": "Codex",
-    "kind": "colour",
-    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
-    "author": "Gil Barbara",
-    "licence": "CC0-1.0",
-    "url": "https://github.com/gilbarbara/logos",
-    "trademark": true,
-    "markUrl": "https://openai.com/codex/"
-  },
-  {
     "file": "grok.svg",
     "icon": "logos:grok-icon",
     "name": "Grok",
@@ -36,9 +24,21 @@
     "markUrl": "https://grok.com/"
   },
   {
-    "file": "ui-cpu.svg",
-    "icon": "ui:cpu",
-    "name": "Cpu",
+    "file": "openai-icon.svg",
+    "icon": "logos:openai-icon",
+    "name": "OpenAI",
+    "kind": "colour",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://openai.com/"
+  },
+  {
+    "file": "ui-file-terminal.svg",
+    "icon": "ui:file-terminal",
+    "name": "File Terminal",
     "kind": "line",
     "source": "@iconify-json/lucide@1.2.100",
     "author": "Lucide Contributors",
@@ -47,9 +47,9 @@
     "trademark": false
   },
   {
-    "file": "ui-square-terminal.svg",
-    "icon": "ui:square-terminal",
-    "name": "Terminal Square",
+    "file": "ui-terminal.svg",
+    "icon": "ui:terminal",
+    "name": "Terminal",
     "kind": "line",
     "source": "@iconify-json/lucide@1.2.100",
     "author": "Lucide Contributors",

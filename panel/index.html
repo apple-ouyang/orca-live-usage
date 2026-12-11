@@ -100,6 +100,9 @@
         height: 16px;
         flex-shrink: 0;
       }
+      .provider-icon.monochrome {
+        color: var(--orca-secondary-foreground, var(--orca-foreground, #1f2937));
+      }
       .latest:hover {
         transform: translateY(-2px);
       }
@@ -283,36 +286,6 @@
         letter-spacing: 0.06em;
         color: var(--muted);
       }
-      .agents {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-        margin-bottom: 8px;
-      }
-      .agent-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 2px 7px;
-        border-radius: 999px;
-        font-size: 10px;
-        background: var(--surface);
-        color: var(--orca-foreground, inherit);
-        border: 1px solid var(--border);
-      }
-      .dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: var(--muted);
-      }
-      .dot.working {
-        background: var(--good);
-      }
-      .dot.waiting,
-      .dot.blocked {
-        background: var(--warn);
-      }
       .turns {
         display: flex;
         flex-direction: column;
@@ -491,7 +464,6 @@
     </div>
 
     <div class="latest" id="latestCard"></div>
-    <div class="agents" id="agents" hidden></div>
     <div class="filters" id="filters" hidden></div>
     <div class="section-label" id="historyLabel" hidden>历史回合</div>
     <div class="turns" id="turns">
@@ -503,7 +475,6 @@
       var titleEl = document.getElementById('titleEl')
       var metaEl = document.getElementById('meta')
       var latestCardEl = document.getElementById('latestCard')
-      var agentsEl = document.getElementById('agents')
       var filtersEl = document.getElementById('filters')
       var historyLabelEl = document.getElementById('historyLabel')
       var turnsEl = document.getElementById('turns')
@@ -513,10 +484,17 @@
       var selectedProvider = 'all'
       var PROVIDER_ICONS = {
         claude: 'claude-code.svg',
-        codex: 'codex.svg',
+        codex: 'openai-icon.svg',
         grok: 'grok.svg',
-        pi: 'ui-square-terminal.svg',
-        dsh: 'ui-cpu.svg'
+        pi: 'ui-terminal.svg',
+        dsh: 'ui-file-terminal.svg'
+      }
+      var MONOCHROME_ICONS = {
+        claude: false,
+        codex: true,
+        grok: true,
+        pi: true,
+        dsh: true
       }
 
       var STRINGS = {
@@ -610,14 +588,6 @@
         var pref = snapshot && snapshot.config && snapshot.config.uiLanguage
         if (pref === 'en' || pref === 'zh-CN') return pref
         return 'zh-CN'
-      }
-
-      var AGENT_STATES = {
-        working: '工作中',
-        waiting: '等待',
-        blocked: '阻塞',
-        done: '完成',
-        idle: '空闲'
       }
 
       function dict(snapshot) {
@@ -753,7 +723,8 @@
       function providerIcon(provider) {
         var iconFile = provider && PROVIDER_ICONS[String(provider).toLowerCase()]
         if (!iconFile) return null
-        var image = el('img', 'provider-icon')
+        var providerKey = String(provider).toLowerCase()
+        var image = el('img', 'provider-icon' + (MONOCHROME_ICONS[providerKey] ? ' monochrome' : ''))
         image.src = 'icons/' + iconFile
         image.alt = ''
         image.loading = 'lazy'
@@ -826,26 +797,6 @@
         ))
         latestCardEl.appendChild(status)
 
-      }
-
-      function renderAgents(snapshot) {
-        var agents = snapshot && Array.isArray(snapshot.activeAgents) ? snapshot.activeAgents : []
-        agentsEl.textContent = ''
-        if (agents.length === 0) {
-          agentsEl.hidden = true
-          return
-        }
-        agentsEl.hidden = false
-        agents.forEach(function (agent) {
-          var pill = el('span', 'agent-pill')
-          pill.appendChild(el('span', 'dot ' + (agent.state || '')))
-          var agentIcon = providerIcon(agent.agent)
-          if (agentIcon) pill.appendChild(agentIcon)
-          var state = AGENT_STATES[agent.state] || agent.state || AGENT_STATES.idle
-          var label = (agent.agent || agent.title || 'Agent') + ' · ' + state
-          pill.appendChild(el('span', '', label))
-          agentsEl.appendChild(pill)
-        })
       }
 
       function renderFilters(snapshot, t) {
@@ -969,7 +920,6 @@
         metaEl.textContent = t.meta(count, providerCount, updated, scanMs)
         metaEl.title = summary.scannedAt ? fmtLocalFull(summary.scannedAt) : ''
         renderLatest(snapshot, t)
-        renderAgents(snapshot)
         renderFilters(snapshot, t)
         renderTurns(snapshot, nowMs, t)
       }
