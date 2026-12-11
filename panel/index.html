@@ -90,32 +90,6 @@
         margin-bottom: 8px;
         transition: transform 120ms ease;
       }
-      .summary {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 4px;
-        margin-top: 6px;
-      }
-      .summary-item {
-        min-width: 0;
-        padding: 4px 6px;
-        border: 1px solid var(--border);
-        border-radius: 6px;
-        background: var(--surface-strong);
-      }
-      .summary-label {
-        font-size: 10px;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--muted);
-      }
-      .summary-value {
-        margin-top: 2px;
-        font-family: var(--orca-font-mono, ui-monospace, SFMono-Regular, monospace);
-        font-size: 13px;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
-      }
       .latest:hover {
         transform: translateY(-2px);
       }
@@ -157,6 +131,15 @@
         line-height: 1.1;
         font-weight: 650;
         font-variant-numeric: tabular-nums;
+      }
+      .speed-missing {
+        margin-top: 6px;
+        padding: 7px 8px;
+        border: 1px dashed var(--border);
+        border-radius: 6px;
+        background: var(--surface-strong);
+        color: var(--muted);
+        font-size: 11px;
       }
       .speed-unit {
         margin-left: 4px;
@@ -386,6 +369,12 @@
         font-weight: 600;
         font-variant-numeric: tabular-nums;
       }
+      .turn-speed.missing {
+        font-size: 10px;
+        color: var(--muted);
+        font-weight: 500;
+        padding-top: 3px;
+      }
       .turn-facts {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -518,7 +507,7 @@
           loading: 'Loading recent turns…',
           unavailable: 'Unavailable',
           failedPrefix: 'Failed to load live usage: ',
-          latestSpeed: 'Latest Speed',
+          noSpeed: 'No speed sample',
           waitingTurn: 'Waiting for turn',
           cacheHit: 'Cache Hit',
           recentAvg: 'Recent avg ',
@@ -529,9 +518,6 @@
           turnWallClock: 'Turn wall clock',
           noTiming: 'No timing yet',
           cost: 'Cost',
-          turns: 'Turns',
-          sources: 'Sources',
-          avgCost: 'Avg cost',
           recentCost: 'Recent Cost',
           windowTotal: 'Window total ',
           noPricing: 'No pricing data',
@@ -563,7 +549,7 @@
           loading: '正在加载最近回合…',
           unavailable: '不可用',
           failedPrefix: '加载实时用量失败：',
-          latestSpeed: '最新速度',
+          noSpeed: '暂无速度样本',
           waitingTurn: '等待新回合',
           cacheHit: '缓存命中',
           recentAvg: '近期均值 ',
@@ -574,9 +560,6 @@
           turnWallClock: '回合总耗时',
           noTiming: '暂无耗时数据',
           cost: '费用',
-          turns: '回合',
-          sources: '来源',
-          avgCost: '平均费用',
           recentCost: '近期费用',
           windowTotal: '窗口累计 ',
           noPricing: '暂无计费数据',
@@ -769,10 +752,14 @@
         }
         latestCardEl.appendChild(top)
 
-        var speedWrap = el('div', 'speed-main')
-        speedWrap.appendChild(document.createTextNode(fmtTps(latest.tokensPerSecond)))
-        speedWrap.appendChild(el('span', 'speed-unit', ' tok/s'))
-        latestCardEl.appendChild(speedWrap)
+        if (typeof latest.tokensPerSecond === 'number' && Number.isFinite(latest.tokensPerSecond)) {
+          var speedWrap = el('div', 'speed-main')
+          speedWrap.appendChild(document.createTextNode(fmtTps(latest.tokensPerSecond)))
+          speedWrap.appendChild(el('span', 'speed-unit', ' tok/s'))
+          latestCardEl.appendChild(speedWrap)
+        } else {
+          latestCardEl.appendChild(el('div', 'speed-missing', t.noSpeed))
+        }
 
         var status = el('div', 'status-grid')
         var cache = el('div', 'cache-cell')
@@ -801,25 +788,6 @@
         ))
         latestCardEl.appendChild(status)
 
-        var summaryRow = el('div', 'summary')
-        var avgCost = summary.totalTurns > 0 && summary.totalCostUsd != null
-          ? summary.totalCostUsd / summary.totalTurns
-          : null
-        var cards = [
-          { label: t.turns, value: String(summary.totalTurns || 0) },
-          {
-            label: t.sources,
-            value: String(Array.isArray(summary.activeProviders) ? summary.activeProviders.length : 0)
-          },
-          { label: t.avgCost, value: avgCost != null ? fmtCost(avgCost, true) : '--' }
-        ]
-        cards.forEach(function (card) {
-          var node = el('div', 'summary-item')
-          node.appendChild(el('div', 'summary-label', card.label))
-          node.appendChild(el('div', 'summary-value', card.value))
-          summaryRow.appendChild(node)
-        })
-        latestCardEl.appendChild(summaryRow)
       }
 
       function renderAgents(snapshot) {
@@ -895,7 +863,12 @@
 
           var body = el('div', 'turn-body')
           var speed = el('div', 'turn-speed')
-          speed.textContent = fmtTps(turn.tokensPerSecond) + ' tok/s'
+          if (typeof turn.tokensPerSecond === 'number' && Number.isFinite(turn.tokensPerSecond)) {
+            speed.textContent = fmtTps(turn.tokensPerSecond) + ' tok/s'
+          } else {
+            speed.className = 'turn-speed missing'
+            speed.textContent = t.noSpeed
+          }
           body.appendChild(speed)
 
           var facts = el('div', 'turn-facts')
