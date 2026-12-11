@@ -77,8 +77,8 @@
         "title": "轮询间隔（秒）",
         "description": "检查最近修改的本地 Agent 会话日志的兜底间隔。支持文件监听时会更快刷新。",
         "type": "integer",
-        "default": 60,
-        "minimum": 60,
+        "default": 10,
+        "minimum": 10,
         "maximum": 120
       },
       {
