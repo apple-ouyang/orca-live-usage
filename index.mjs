@@ -21,8 +21,7 @@ const PROVIDER_LABELS = {
   codex: 'Codex',
   pi: 'Pi',
   grok: 'Grok',
-  dsh: 'DSH',
-  droid: 'Droid'
+  dsh: 'DeepSeek'
 }
 const VALID_UI_LANGUAGES = new Set(['auto', 'en', 'zh-CN'])
 

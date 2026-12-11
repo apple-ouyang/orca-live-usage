@@ -130,7 +130,9 @@ test('panel provider icons use local SVGs and stable provider mapping', () => {
   assert.ok(script.includes("codex: 'openai-icon.svg'"))
   assert.ok(script.includes("grok: 'grok.svg'"))
   assert.ok(script.includes("pi: 'ui-terminal.svg'"))
-  assert.ok(script.includes("dsh: 'ui-file-terminal.svg'"))
+  assert.ok(script.includes("dsh: 'deepseek-icon.svg'"))
+  assert.ok(script.includes("dsh: 'DeepSeek'"))
+  assert.doesNotMatch(script, /text-transform:\s*uppercase/)
 })
 
 test('parses Claude JSONL fixture with multi-block dedup, bookkeeping guard, and cost-state', () => {

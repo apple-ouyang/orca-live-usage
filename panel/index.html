@@ -115,7 +115,6 @@
       .provider-badge {
         font-size: 10px;
         font-weight: 650;
-        text-transform: uppercase;
         padding: 1px 5px;
         border-radius: 4px;
         background: var(--surface-strong);
@@ -320,7 +319,6 @@
       .provider-badge {
         font-size: 10px;
         font-weight: 650;
-        text-transform: uppercase;
         padding: 1px 5px;
         border-radius: 4px;
         background: var(--surface-strong);
@@ -487,14 +485,21 @@
         codex: 'openai-icon.svg',
         grok: 'grok.svg',
         pi: 'ui-terminal.svg',
-        dsh: 'ui-file-terminal.svg'
+        dsh: 'deepseek-icon.svg'
       }
       var MONOCHROME_ICONS = {
         claude: false,
         codex: true,
         grok: true,
         pi: true,
-        dsh: true
+        dsh: false
+      }
+      var PROVIDER_LABELS = {
+        claude: 'Claude',
+        codex: 'Codex',
+        grok: 'Grok',
+        pi: 'Pi',
+        dsh: 'DeepSeek'
       }
 
       var STRINGS = {
@@ -721,9 +726,9 @@
       }
 
       function providerIcon(provider) {
-        var iconFile = provider && PROVIDER_ICONS[String(provider).toLowerCase()]
+        var providerKey = normalizeProviderKey(provider)
+        var iconFile = provider && PROVIDER_ICONS[providerKey]
         if (!iconFile) return null
-        var providerKey = String(provider).toLowerCase()
         var image = el('img', 'provider-icon' + (MONOCHROME_ICONS[providerKey] ? ' monochrome' : ''))
         image.src = 'icons/' + iconFile
         image.alt = ''
@@ -732,10 +737,20 @@
         return image
       }
 
+      function normalizeProviderKey(provider) {
+        var key = String(provider || '').trim().toLowerCase()
+        return key === 'deepseek' ? 'dsh' : key
+      }
+
+      function providerDisplayName(provider) {
+        var key = normalizeProviderKey(provider)
+        return key && PROVIDER_LABELS[key] ? PROVIDER_LABELS[key] : provider || ''
+      }
+
       function createProviderBadge(provider) {
         var badge = el('span', 'provider-badge')
         badge.appendChild(providerIcon(provider))
-        badge.appendChild(document.createTextNode(provider))
+        badge.appendChild(document.createTextNode(providerDisplayName(provider)))
         return badge
       }
 
@@ -819,7 +834,7 @@
           btn.type = 'button'
           var filterIcon = providerIcon(name)
           if (filterIcon) btn.appendChild(filterIcon)
-          btn.appendChild(document.createTextNode(name === 'all' ? t.all : name))
+          btn.appendChild(document.createTextNode(name === 'all' ? t.all : providerDisplayName(name)))
           btn.addEventListener('click', function () {
             selectedProvider = name
             render(currentSnapshot)
