@@ -35,6 +35,18 @@ export function computeHitRate(input, cacheRead, cacheWrite = 0) {
 }
 
 /**
+ * Prefill tokens = prompt tokens sent to the model before generation:
+ * fresh (uncached) input plus cache-read tokens. Returns null when no prompt
+ * tokens were recorded so callers can report "unavailable" instead of 0.
+ */
+export function computePrefillTokens(inputTokens, cacheReadTokens) {
+  const fresh = asNonNegativeNumber(inputTokens)
+  const cacheRead = asNonNegativeNumber(cacheReadTokens)
+  const total = fresh + cacheRead
+  return total > 0 ? total : null
+}
+
+/**
  * Decode speed in tokens/sec. Requires at least MIN_SAMPLE_MS to avoid
  * inflated rates from instant/buffered writes.
  */

@@ -13,6 +13,9 @@ const MAX_RECENT_TURNS = 50
 const STATUS_CHANGE_DEBOUNCE_MS = 350
 const STATUS_BAR_ITEM_ID = 'live-usage-pill'
 const VALID_UI_LANGUAGES = new Set(['auto', 'en', 'zh-CN'])
+const HISTORY_MAX_TURNS = 200
+const HISTORY_MAX_AGE_MS = 24 * 60 * 60 * 1000
+const HISTORY_STORAGE_KEY = 'turnHistory.v1'
 
 function normalizeUiLanguage(value) {
   return typeof value === 'string' && VALID_UI_LANGUAGES.has(value) ? value : 'auto'
@@ -35,12 +38,19 @@ export function createLiveUsageController(orca, options = {}) {
   const debounceMs = options.debounceMs ?? STATUS_CHANGE_DEBOUNCE_MS
 
   const cache = createFileScanCache()
+  const candidateStorage = options.storage ?? orca.storage
+  const storageApi =
+    candidateStorage && typeof candidateStorage.get === 'function' && typeof candidateStorage.set === 'function'
+      ? candidateStorage
+      : null
   let config = {
     uiLanguage: 'auto',
     pollIntervalSeconds: DEFAULT_POLL_INTERVAL_SECONDS,
     maxRecentTurns: DEFAULT_MAX_RECENT_TURNS
   }
   let latestSnapshot = null
+  let history = []
+  let historyLoaded = false
   let pollTimer = null
   let debounceTimer = null
   let disposed = false
@@ -110,6 +120,106 @@ export function createLiveUsageController(orca, options = {}) {
     }
   }
 
+  function sanitizeHistoryEntry(entry) {
+    if (!entry || typeof entry !== 'object') {
+      return null
+    }
+    const at = typeof entry.t === 'number' && Number.isFinite(entry.t) ? entry.t : null
+    if (at === null || typeof entry.id !== 'string' || entry.id.length === 0) {
+      return null
+    }
+    const metric = (value) =>
+      typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+    return {
+      id: entry.id,
+      t: at,
+      provider: typeof entry.provider === 'string' ? entry.provider : '',
+      tps: metric(entry.tps),
+      hit: metric(entry.hit),
+      prefill: metric(entry.prefill)
+    }
+  }
+
+  /** Time-ordered window: drop entries older than HISTORY_MAX_AGE_MS, keep the newest HISTORY_MAX_TURNS. */
+  function trimHistory(entries) {
+    const cutoff = Date.now() - HISTORY_MAX_AGE_MS
+    const kept = entries.filter((entry) => entry.t >= cutoff)
+    kept.sort((a, b) => a.t - b.t)
+    return kept.slice(-HISTORY_MAX_TURNS)
+  }
+
+  async function loadHistory() {
+    if (historyLoaded) {
+      return history
+    }
+    historyLoaded = true
+    if (!storageApi) {
+      return history
+    }
+    try {
+      const raw = await storageApi.get(HISTORY_STORAGE_KEY)
+      if (raw && Array.isArray(raw.turns)) {
+        history = trimHistory(raw.turns.map(sanitizeHistoryEntry).filter(Boolean))
+      }
+    } catch {
+      // Corrupt or unavailable storage: start with an empty in-memory history.
+    }
+    return history
+  }
+
+  async function saveHistory() {
+    if (!storageApi) {
+      return
+    }
+    try {
+      await storageApi.set(HISTORY_STORAGE_KEY, { v: 1, turns: history })
+    } catch (error) {
+      orca.log?.(`[live-usage-status] history persist failed: ${error?.message ?? String(error)}`)
+    }
+  }
+
+  /** Merge snapshot turns into the bounded history; returns true when history changed. */
+  function mergeTurnHistory(snapshot) {
+    const turns = Array.isArray(snapshot?.turns) ? snapshot.turns : []
+    if (turns.length === 0) {
+      return false
+    }
+    const byId = new Map()
+    for (const entry of history) {
+      byId.set(entry.id, entry)
+    }
+    let changed = false
+    for (const turn of turns) {
+      if (!turn || typeof turn.id !== 'string' || turn.id.length === 0) {
+        continue
+      }
+      const endedAt = typeof turn.endedAt === 'number' && Number.isFinite(turn.endedAt) ? turn.endedAt : null
+      if (endedAt === null) {
+        continue
+      }
+      const metric = (value) =>
+        typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+      const next = {
+        id: turn.id,
+        t: endedAt,
+        provider: typeof turn.provider === 'string' ? turn.provider : '',
+        tps: metric(turn.tokensPerSecond),
+        hit: metric(turn.hitPct),
+        prefill: metric(turn.prefillTokens)
+      }
+      const existing = byId.get(next.id)
+      if (!existing || existing.t !== next.t || existing.tps !== next.tps || existing.hit !== next.hit || existing.prefill !== next.prefill) {
+        changed = true
+      }
+      byId.set(next.id, next)
+    }
+    if (!changed) {
+      return false
+    }
+    history = trimHistory([...byId.values()])
+    return true
+  }
+
   async function refresh(reason = 'poll') {
     if (disposed) {
       return latestSnapshot
@@ -135,6 +245,11 @@ export function createLiveUsageController(orca, options = {}) {
         config: { ...config },
         reason
       }
+      await loadHistory()
+      if (mergeTurnHistory(snapshot)) {
+        void saveHistory()
+      }
+      snapshot.history = history
       latestSnapshot = snapshot
       await syncStatusBar(snapshot)
       broadcastToPanels(snapshot)
@@ -236,6 +351,7 @@ export function createLiveUsageController(orca, options = {}) {
     handleSettingsChanged,
     getSnapshot,
     getLatestSnapshot: () => latestSnapshot,
+    getHistory: () => history,
     dispose
   }
 }

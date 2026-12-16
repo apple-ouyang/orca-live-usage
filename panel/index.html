@@ -9,12 +9,16 @@
         --good: #34d399;
         --warn: #fbbf24;
         --bad: #f87171;
+        --graph-speed: #38bdf8;
+        --graph-prefill: #a78bfa;
       }
       @media (prefers-color-scheme: light) {
         :root {
           --good: #16a34a;
           --warn: #d97706;
           --bad: #dc2626;
+          --graph-speed: #0284c7;
+          --graph-prefill: #7c3aed;
         }
       }
       * {
@@ -111,6 +115,111 @@
       }
       .tone-bad {
         color: var(--bad);
+      }
+      .graph-card {
+        background: var(--orca-card, rgba(148, 163, 184, 0.06));
+        border: 1px solid var(--orca-border, rgba(148, 163, 184, 0.18));
+        border-radius: var(--orca-radius, 6px);
+        padding: 8px 10px;
+        margin-bottom: 10px;
+      }
+      .graph-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 4px;
+      }
+      .graph-title {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--orca-muted-foreground, #9ca3af);
+      }
+      .graph-legend {
+        display: flex;
+        gap: 8px;
+        font-size: 10px;
+        color: var(--orca-muted-foreground, #9ca3af);
+      }
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        white-space: nowrap;
+      }
+      .legend-swatch {
+        width: 10px;
+        height: 2px;
+        border-radius: 1px;
+        display: inline-block;
+      }
+      .swatch-speed {
+        background: var(--graph-speed);
+      }
+      .swatch-hit {
+        background: var(--good);
+      }
+      .swatch-prefill {
+        background: var(--graph-prefill);
+      }
+      .graph-body {
+        position: relative;
+      }
+      .graph-svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .graph-svg .grid-line {
+        stroke: var(--orca-border, rgba(148, 163, 184, 0.18));
+        stroke-width: 1;
+        stroke-dasharray: 2 3;
+      }
+      .graph-svg .series-line {
+        fill: none;
+        stroke-width: 1.5;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+      .graph-svg .series-speed {
+        stroke: var(--graph-speed);
+      }
+      .graph-svg .series-hit {
+        stroke: var(--good);
+      }
+      .graph-svg .series-prefill {
+        stroke: var(--graph-prefill);
+      }
+      .graph-svg .fill-speed {
+        fill: var(--graph-speed);
+      }
+      .graph-svg .fill-hit {
+        fill: var(--good);
+      }
+      .graph-svg .fill-prefill {
+        fill: var(--graph-prefill);
+      }
+      .graph-svg .guide-line {
+        stroke: var(--orca-muted-foreground, #9ca3af);
+        stroke-width: 1;
+        stroke-dasharray: 2 2;
+      }
+      .graph-tip {
+        position: absolute;
+        top: 0;
+        transform: translateX(-50%);
+        background: var(--orca-secondary, rgba(24, 28, 36, 0.95));
+        border: 1px solid var(--orca-border, rgba(148, 163, 184, 0.3));
+        border-radius: var(--orca-radius, 6px);
+        padding: 4px 7px;
+        font-size: 10px;
+        line-height: 1.5;
+        font-family: var(--orca-font-mono, ui-monospace, SFMono-Regular, monospace);
+        font-variant-numeric: tabular-nums;
+        white-space: pre;
+        pointer-events: none;
+        z-index: 2;
       }
       .filters {
         display: flex;
@@ -250,6 +359,13 @@
     </div>
 
     <div class="kpi-grid" id="kpis"></div>
+    <div class="graph-card" id="graphCard">
+      <div class="graph-head">
+        <span class="graph-title" id="graphTitle">Trend</span>
+        <span class="graph-legend" id="graphLegend"></span>
+      </div>
+      <div class="graph-body" id="graphBody"></div>
+    </div>
     <div class="agents-strip" id="agents" hidden></div>
     <div class="filters" id="filters" hidden></div>
     <div class="turns" id="turns">
@@ -265,6 +381,9 @@
       var filtersEl = document.getElementById('filters')
       var turnsEl = document.getElementById('turns')
       var refreshBtn = document.getElementById('refreshBtn')
+      var graphTitleEl = document.getElementById('graphTitle')
+      var graphLegendEl = document.getElementById('graphLegend')
+      var graphBodyEl = document.getElementById('graphBody')
 
       var currentSnapshot = null
       var selectedProvider = 'all'
@@ -290,6 +409,13 @@
           recentCost: 'Recent Cost',
           windowTotal: 'Window total ',
           noPricing: 'No pricing data',
+          prefill: 'Prefill',
+          noPromptData: 'No prompt-token data',
+          graphTitle: 'Trend',
+          graphEmpty: 'No measured turns yet — history builds up as agents finish turns.',
+          graphSpeed: 'Speed',
+          graphHit: 'Cache hit',
+          graphPrefill: 'Prefill',
           all: 'All',
           emptyTurns: 'No recent measured turns found in ~/.claude, ~/.codex, ~/.pi, ~/.grok, ~/.dsh, or ~/.factory.',
           hitPrefix: 'Hit ',
@@ -330,6 +456,13 @@
           recentCost: '近期费用',
           windowTotal: '窗口累计 ',
           noPricing: '暂无计费数据',
+          prefill: '预填充',
+          noPromptData: '暂无提示词数据',
+          graphTitle: '趋势',
+          graphEmpty: '暂无可测回合——Agent 完成回合后逐步积累历史。',
+          graphSpeed: '速度',
+          graphHit: '缓存命中',
+          graphPrefill: '预填充',
           all: '全部',
           emptyTurns: '在 ~/.claude、~/.codex、~/.pi、~/.grok、~/.dsh、~/.factory 中未找到近期可测回合。',
           hitPrefix: '命中 ',
@@ -396,6 +529,18 @@
         if (hit < 50) return 'tone-bad'
         if (hit < 85) return 'tone-warn'
         return 'tone-good'
+      }
+
+      // Prefill = fresh input + cache-read prompt tokens; null when no prompt data (not 0).
+      function prefillOf(turn) {
+        if (!turn) return null
+        if (typeof turn.prefillTokens === 'number' && Number.isFinite(turn.prefillTokens) && turn.prefillTokens > 0) {
+          return turn.prefillTokens
+        }
+        var input = typeof turn.inputTokens === 'number' && Number.isFinite(turn.inputTokens) ? turn.inputTokens : 0
+        var cacheRead =
+          typeof turn.cacheReadTokens === 'number' && Number.isFinite(turn.cacheReadTokens) ? turn.cacheReadTokens : 0
+        return input + cacheRead > 0 ? input + cacheRead : null
       }
 
       function fmtCost(cost, estimated) {
@@ -484,6 +629,7 @@
       function renderKpis(snapshot, t) {
         kpisEl.textContent = ''
         var latest = snapshot && snapshot.summary ? snapshot.summary.latestTurn : null
+        var latestPrefill = prefillOf(latest)
         var timingLabel = latest && latest.ttftMs != null ? t.ttft : t.duration
         var timingVal = latest
           ? latest.ttftMs != null
@@ -509,6 +655,14 @@
             sub: snapshot && snapshot.summary && snapshot.summary.avgHitPct != null
               ? t.recentAvg + fmtHit(snapshot.summary.avgHitPct)
               : t.noCacheData
+          },
+          {
+            label: t.prefill,
+            value: latestPrefill != null ? fmtTokens(latestPrefill) : '--',
+            sub:
+              snapshot && snapshot.summary && snapshot.summary.totalPrefillTokens != null
+                ? t.windowTotal + fmtTokens(snapshot.summary.totalPrefillTokens)
+                : t.noPromptData
           },
           {
             label: timingLabel,
@@ -639,6 +793,199 @@
         })
       }
 
+      var GRAPH_VIEW_W = 300
+      var GRAPH_VIEW_H = 112
+      var GRAPH_PAD_L = 6
+      var GRAPH_PAD_R = 6
+      var GRAPH_PAD_T = 10
+      var GRAPH_PAD_B = 14
+
+      function svgEl(tag) {
+        return document.createElementNS('http://www.w3.org/2000/svg', tag)
+      }
+
+      function maxOf(values) {
+        var max = 0
+        values.forEach(function (v) {
+          if (v !== null && v > max) max = v
+        })
+        return max
+      }
+
+      function renderLegend(t) {
+        graphLegendEl.textContent = ''
+        var items = [
+          ['swatch-speed', t.graphSpeed],
+          ['swatch-hit', t.graphHit],
+          ['swatch-prefill', t.graphPrefill]
+        ]
+        items.forEach(function (item) {
+          var wrap = el('span', 'legend-item')
+          wrap.appendChild(el('span', 'legend-swatch ' + item[0]))
+          wrap.appendChild(el('span', '', item[1]))
+          graphLegendEl.appendChild(wrap)
+        })
+      }
+
+      function renderGraph(snapshot, t) {
+        graphTitleEl.textContent = t.graphTitle
+        renderLegend(t)
+        graphBodyEl.textContent = ''
+
+        var history = snapshot && Array.isArray(snapshot.history) ? snapshot.history.slice() : []
+        history.sort(function (a, b) { return (a.t || 0) - (b.t || 0) })
+
+        var speeds = []
+        var hits = []
+        var prefills = []
+        history.forEach(function (entry) {
+          speeds.push(typeof entry.tps === 'number' && Number.isFinite(entry.tps) && entry.tps > 0 ? entry.tps : null)
+          hits.push(typeof entry.hit === 'number' && Number.isFinite(entry.hit) ? entry.hit : null)
+          prefills.push(
+            typeof entry.prefill === 'number' && Number.isFinite(entry.prefill) && entry.prefill > 0 ? entry.prefill : null
+          )
+        })
+        var speedMax = maxOf(speeds)
+        var prefillMax = maxOf(prefills)
+        var hitHasData = hits.some(function (v) { return v !== null })
+        if (history.length === 0 || (speedMax <= 0 && prefillMax <= 0 && !hitHasData)) {
+          graphBodyEl.appendChild(el('div', 'empty', t.graphEmpty))
+          return
+        }
+
+        var n = history.length
+        var plotW = GRAPH_VIEW_W - GRAPH_PAD_L - GRAPH_PAD_R
+        var plotH = GRAPH_VIEW_H - GRAPH_PAD_T - GRAPH_PAD_B
+        var tMin = history[0].t
+        var tMax = history[n - 1].t
+        var span = tMax - tMin
+
+        function xFor(tValue) {
+          // Single point (or same-millisecond points): center on the plot, never divide by zero.
+          if (n === 1 || span < 1) return GRAPH_PAD_L + plotW / 2
+          return GRAPH_PAD_L + ((tValue - tMin) / span) * plotW
+        }
+
+        function yFor(value, max) {
+          var clamped = Math.max(0, Math.min(value, max))
+          return GRAPH_PAD_T + (1 - clamped / max) * plotH
+        }
+
+        var svg = svgEl('svg')
+        svg.setAttribute('viewBox', '0 0 ' + GRAPH_VIEW_W + ' ' + GRAPH_VIEW_H)
+        svg.setAttribute('class', 'graph-svg')
+        svg.setAttribute('role', 'img')
+
+        ;[0.25, 0.5, 0.75].forEach(function (fraction) {
+          var y = (GRAPH_PAD_T + plotH * fraction).toFixed(1)
+          var line = svgEl('line')
+          line.setAttribute('class', 'grid-line')
+          line.setAttribute('x1', String(GRAPH_PAD_L))
+          line.setAttribute('x2', String(GRAPH_VIEW_W - GRAPH_PAD_R))
+          line.setAttribute('y1', y)
+          line.setAttribute('y2', y)
+          svg.appendChild(line)
+        })
+
+        function seriesPath(values, max) {
+          var d = ''
+          var penDown = false
+          for (var i = 0; i < n; i += 1) {
+            if (values[i] === null) {
+              penDown = false
+              continue
+            }
+            d += (penDown ? 'L' : 'M') + xFor(history[i].t).toFixed(1) + ' ' + yFor(values[i], max).toFixed(1)
+            penDown = true
+          }
+          return d
+        }
+
+        function addSeries(values, max, cls, fillCls) {
+          if (max <= 0) return
+          if (n === 1) {
+            for (var i = 0; i < n; i += 1) {
+              if (values[i] === null) continue
+              var dot = svgEl('circle')
+              dot.setAttribute('class', fillCls)
+              dot.setAttribute('cx', xFor(history[i].t).toFixed(1))
+              dot.setAttribute('cy', yFor(values[i], max).toFixed(1))
+              dot.setAttribute('r', '2.5')
+              svg.appendChild(dot)
+            }
+            return
+          }
+          var d = seriesPath(values, max)
+          if (!d) return
+          var path = svgEl('path')
+          path.setAttribute('class', 'series-line ' + cls)
+          path.setAttribute('d', d)
+          svg.appendChild(path)
+        }
+
+        // Draw prefill behind, then speed, then hit rate on top.
+        addSeries(prefills, prefillMax, 'series-prefill', 'fill-prefill')
+        addSeries(speeds, speedMax, 'series-speed', 'fill-speed')
+        if (hitHasData) {
+          addSeries(hits, 100, 'series-hit', 'fill-hit')
+        }
+
+        var guide = svgEl('line')
+        guide.setAttribute('class', 'guide-line')
+        guide.setAttribute('y1', String(GRAPH_PAD_T))
+        guide.setAttribute('y2', String(GRAPH_PAD_T + plotH))
+        guide.style.display = 'none'
+        svg.appendChild(guide)
+
+        var overlay = svgEl('rect')
+        overlay.setAttribute('x', String(GRAPH_PAD_L))
+        overlay.setAttribute('y', String(GRAPH_PAD_T))
+        overlay.setAttribute('width', String(plotW))
+        overlay.setAttribute('height', String(plotH))
+        overlay.setAttribute('fill', 'transparent')
+        svg.appendChild(overlay)
+        graphBodyEl.appendChild(svg)
+
+        var tip = el('div', 'graph-tip')
+        tip.style.display = 'none'
+        graphBodyEl.appendChild(tip)
+
+        function hideTip() {
+          tip.style.display = 'none'
+          guide.style.display = 'none'
+        }
+
+        function showTip(clientX) {
+          var rect = svg.getBoundingClientRect()
+          if (rect.width <= 0) return
+          var vx = ((clientX - rect.left) / rect.width) * GRAPH_VIEW_W
+          var idx = n === 1 ? 0 : Math.round(((vx - GRAPH_PAD_L) / plotW) * (n - 1))
+          idx = Math.max(0, Math.min(n - 1, idx))
+          var entry = history[idx]
+          var x = xFor(entry.t)
+          guide.setAttribute('x1', x.toFixed(1))
+          guide.setAttribute('x2', x.toFixed(1))
+          guide.style.display = ''
+          var lines = [fmtLocalFull(entry.t)]
+          if (entry.provider) lines.push(entry.provider)
+          lines.push(t.graphSpeed + ': ' + fmtTps(entry.tps))
+          lines.push(t.graphHit + ': ' + fmtHit(entry.hit))
+          lines.push(
+            t.graphPrefill + ': ' + (typeof entry.prefill === 'number' && entry.prefill > 0 ? fmtTokens(entry.prefill) : '--')
+          )
+          tip.textContent = lines.join('\n')
+          var xPx = (x / GRAPH_VIEW_W) * rect.width
+          tip.style.left = Math.max(46, Math.min(rect.width - 46, xPx)) + 'px'
+          tip.style.display = 'block'
+        }
+
+        overlay.addEventListener('mousemove', function (e) {
+          showTip(e.clientX)
+        })
+        overlay.addEventListener('mouseleave', hideTip)
+        svg.addEventListener('mouseleave', hideTip)
+      }
+
       function render(snapshot) {
         currentSnapshot = snapshot
         if (!snapshot) return
@@ -654,6 +1001,7 @@
         metaEl.textContent = t.meta(count, providerCount, updated, scanMs)
         metaEl.title = summary.scannedAt ? fmtLocalFull(summary.scannedAt) : ''
         renderKpis(snapshot, t)
+        renderGraph(snapshot, t)
         renderAgents(snapshot)
         renderFilters(snapshot, t)
         renderTurns(snapshot, nowMs, t)

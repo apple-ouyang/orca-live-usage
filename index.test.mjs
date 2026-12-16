@@ -10,6 +10,7 @@ import activate, { createLiveUsageController, deactivate } from './index.mjs'
 import {
   computeDecodeTps,
   computeHitRate,
+  computePrefillTokens,
   estimateCostUsd,
   formatCostUsd,
   formatLocalTime,
@@ -83,8 +84,9 @@ test('orca-plugin.json matches Manifest v2 requirements', () => {
 
   assert.deepEqual(
     manifest.capabilities.map((c) => c.kind).sort(),
-    ['agent:read', 'settings:own']
+    ['agent:read', 'settings:own', 'storage:own']
   )
+  assert.equal(manifest.version, '1.1.0')
 })
 
 test('metrics math computes hit rate, decode tok/s, interval unions, and cost estimates', () => {
@@ -109,6 +111,44 @@ test('metrics math computes hit rate, decode tok/s, interval unions, and cost es
   assert.equal(estimateCostUsd('unknown-local-model-xyz', { inputTokens: 100, outputTokens: 100 }), null)
   assert.equal(formatCostUsd(0.063, true), '~$0.063')
   assert.equal(formatCostUsd(1.25, false), '$1.25')
+})
+
+test('computePrefillTokens sums fresh + cached prompt tokens and reports unavailable instead of 0', () => {
+  assert.equal(computePrefillTokens(100, 900), 1000)
+  assert.equal(computePrefillTokens(2000, 0), 2000)
+  assert.equal(computePrefillTokens(0, 1500), 1500)
+  // No prompt tokens recorded at all -> unavailable (null), never a bogus 0.
+  assert.equal(computePrefillTokens(0, 0), null)
+  assert.equal(computePrefillTokens(null, undefined), null)
+  assert.equal(computePrefillTokens(-5, '900'), null)
+  assert.equal(computePrefillTokens(Number.NaN, Number.POSITIVE_INFINITY), null)
+})
+
+test('scanRecentTurns surfaces per-turn prefill tokens and a window total', () => {
+  withTempHome((home) => {
+    const base = 1_795_000_200_000
+    writeJsonl(join(home, '.claude', 'projects', 'demo', 'c1.jsonl'), [
+      { type: 'user', timestamp: new Date(base).toISOString(), message: { role: 'user', content: 'hi' } },
+      {
+        type: 'assistant',
+        timestamp: new Date(base + 2000).toISOString(),
+        message: {
+          id: 'c-msg-1',
+          model: 'claude-sonnet-4-5',
+          usage: {
+            input_tokens: 100,
+            cache_read_input_tokens: 900,
+            cache_creation_input_tokens: 0,
+            output_tokens: 200
+          }
+        }
+      }
+    ])
+    const result = scanRecentTurns({ home, maxRecentTurns: 10, cache: createFileScanCache() })
+    assert.equal(result.turns.length, 1)
+    assert.equal(result.turns[0].prefillTokens, 1000) // 100 fresh + 900 cache read
+    assert.equal(result.summary.totalPrefillTokens, 1000)
+  })
 })
 
 test('parses Claude JSONL fixture with multi-block dedup, bookkeeping guard, and cost-state', () => {
@@ -610,6 +650,165 @@ test('controller refreshes on startup, command, panel request, and agent.status.
   assert.equal(eventHandlers.size, 0)
   assert.equal(commandHandlers.size, 0)
   assert.equal(panelHandlers.size, 0)
+})
+
+function makeHistoryMockOrca(storage) {
+  return {
+    host: {
+      has: () => true,
+      async call(method) {
+        if (method === 'settings.get') {
+          return { settings: {} }
+        }
+        if (method === 'agents.list') {
+          return { agents: [] }
+        }
+        if (method === 'statusBar.update') {
+          return { ok: true }
+        }
+        throw new Error(`unexpected host call: ${method}`)
+      }
+    },
+    events: { on() { return { dispose() {} } } },
+    commands: { register() { return { dispose() {} } } },
+    panels: { handle() { return { dispose() {} } }, post() {} },
+    settings: { onDidChange() { return { dispose() {} } } },
+    storage,
+    log() {}
+  }
+}
+
+function makeHistoryStorage(initial = null) {
+  const store = new Map(initial ? [['turnHistory.v1', initial]] : [])
+  return {
+    store,
+    async get(key) {
+      return store.has(key) ? JSON.parse(JSON.stringify(store.get(key))) : null
+    },
+    async set(key, value) {
+      store.set(key, JSON.parse(JSON.stringify(value)))
+    },
+    async delete(key) {
+      store.delete(key)
+    }
+  }
+}
+
+test('controller accumulates bounded turn history: dedup, 200-turn cap, 24h trim, and persistence', async () => {
+  const nowMs = Date.now()
+  const storage = makeHistoryStorage()
+
+  function batchTurns(prefix, baseT, count) {
+    const turns = []
+    for (let i = 0; i < count; i += 1) {
+      turns.push({
+        id: `claude:s1:${prefix}-${i}`,
+        provider: 'claude',
+        sessionId: 's1',
+        model: 'claude-sonnet-4-5',
+        tokensPerSecond: 100,
+        hitPct: 90,
+        prefillTokens: 1000,
+        endedAt: baseT - i * 1000
+      })
+    }
+    return turns
+  }
+
+  let scanTurns = []
+  const controller = createLiveUsageController(makeHistoryMockOrca(storage), {
+    debounceMs: 1,
+    setInterval() { return 1 },
+    clearInterval() {},
+    scanRecentTurns() {
+      return {
+        turns: scanTurns,
+        summary: { latestTurn: scanTurns[0] ?? null, totalTurns: scanTurns.length, scannedAt: Date.now(), scanDurationMs: 1 }
+      }
+    }
+  })
+
+  // 120 fresh turns + 1 turn older than 24h must not enter history.
+  scanTurns = [...batchTurns('b1', nowMs, 120), { id: 'claude:s1:ancient', provider: 'claude', endedAt: nowMs - 25 * 3600_000 }]
+  await controller.refresh('startup')
+  assert.equal(controller.getHistory().length, 120)
+
+  // A second batch pushes past the 200-turn cap; oldest fresh turns are trimmed, stale one still excluded.
+  scanTurns = batchTurns('b2', nowMs - 130_000, 120)
+  await controller.refresh('poll')
+  const history = controller.getHistory()
+  assert.equal(history.length, 200)
+  assert.ok(history.every((entry) => entry.t >= nowMs - 24 * 3600_000))
+  assert.ok(history.every((entry) => entry.id !== 'claude:s1:ancient'))
+  // Ascending time order for the graph.
+  for (let i = 1; i < history.length; i += 1) {
+    assert.ok(history[i].t >= history[i - 1].t)
+  }
+
+  // Re-scanning the same ids updates in place instead of duplicating.
+  scanTurns = batchTurns('b1', nowMs, 120).map((turn) => ({ ...turn, tokensPerSecond: 111 }))
+  await controller.refresh('poll')
+  assert.equal(controller.getHistory().length, 200)
+  const remerged = controller.getHistory().find((entry) => entry.id === 'claude:s1:b1-0')
+  assert.equal(remerged.tps, 111)
+
+  // Persisted through the plugin's own storage.
+  const persisted = storage.store.get('turnHistory.v1')
+  assert.ok(persisted)
+  assert.equal(persisted.v, 1)
+  assert.equal(persisted.turns.length, 200)
+
+  // Snapshot exposes history for the panel graph.
+  const snapshot = await controller.getSnapshot()
+  assert.equal(snapshot.history.length, 200)
+  controller.dispose()
+
+  // A fresh worker (panel reload / host restart) reloads history from storage.
+  const reloaded = createLiveUsageController(makeHistoryMockOrca(storage), {
+    debounceMs: 1,
+    setInterval() { return 1 },
+    clearInterval() {},
+    scanRecentTurns() {
+      return { turns: [], summary: { latestTurn: null, totalTurns: 0, scannedAt: Date.now(), scanDurationMs: 1 } }
+    }
+  })
+  const reloadedSnapshot = await reloaded.refresh('startup')
+  assert.equal(reloadedSnapshot.history.length, 200)
+  reloaded.dispose()
+})
+
+test('controller tolerates missing storage and corrupt stored history', async () => {
+  // No storage at all: history stays in memory only.
+  const noStorageOrca = makeHistoryMockOrca(undefined)
+  const controller = createLiveUsageController(noStorageOrca, {
+    debounceMs: 1,
+    setInterval() { return 1 },
+    clearInterval() {},
+    scanRecentTurns() {
+      return {
+        turns: [{ id: 'pi:s1:m1', provider: 'pi', endedAt: Date.now(), tokensPerSecond: 50, hitPct: 80, prefillTokens: 500 }],
+        summary: { latestTurn: null, totalTurns: 1, scannedAt: Date.now(), scanDurationMs: 1 }
+      }
+    }
+  })
+  const snapshot = await controller.refresh('startup')
+  assert.equal(snapshot.history.length, 1)
+  assert.equal(snapshot.history[0].id, 'pi:s1:m1')
+  controller.dispose()
+
+  // Corrupt stored payload falls back to empty history instead of throwing.
+  const storage = makeHistoryStorage({ v: 1, turns: 'not-an-array' })
+  const broken = createLiveUsageController(makeHistoryMockOrca(storage), {
+    debounceMs: 1,
+    setInterval() { return 1 },
+    clearInterval() {},
+    scanRecentTurns() {
+      return { turns: [], summary: { latestTurn: null, totalTurns: 0, scannedAt: Date.now(), scanDurationMs: 1 } }
+    }
+  })
+  const brokenSnapshot = await broken.refresh('startup')
+  assert.equal(brokenSnapshot.history.length, 0)
+  broken.dispose()
 })
 
 test('live-usage time formatters, tooltip local time, and panel script stay Orca-aligned', () => {

@@ -7,6 +7,7 @@ import {
   asNonNegativeNumber,
   computeDecodeTps,
   computeHitRate,
+  computePrefillTokens,
   estimateCostUsd,
   optionalNonNegativeNumber,
   parseTimestampMs,
@@ -1487,6 +1488,7 @@ export function scanRecentTurns(options = {}) {
   const sorted = [...deduped.values()]
     .sort((a, b) => b.endedAt - a.endedAt)
     .slice(0, maxRecentTurns)
+    .map((turn) => ({ ...turn, prefillTokens: computePrefillTokens(turn.inputTokens, turn.cacheReadTokens) }))
 
   const speedValues = sorted
     .map((t) => t.tokensPerSecond)
@@ -1498,6 +1500,9 @@ export function scanRecentTurns(options = {}) {
     (sum, t) => sum + (typeof t.costUsd === 'number' && Number.isFinite(t.costUsd) ? t.costUsd : 0),
     0
   )
+  const prefillValues = sorted
+    .map((t) => t.prefillTokens)
+    .filter((v) => typeof v === 'number' && Number.isFinite(v))
 
   return {
     turns: sorted,
@@ -1512,6 +1517,9 @@ export function scanRecentTurns(options = {}) {
         ? hitValues.reduce((a, b) => a + b, 0) / hitValues.length
         : null,
       totalCostUsd: totalCostUsd > 0 ? totalCostUsd : null,
+      totalPrefillTokens: prefillValues.length > 0
+        ? prefillValues.reduce((a, b) => a + b, 0)
+        : null,
       scannedAt: Date.now(),
       scanDurationMs: Math.max(0, Date.now() - startedAt)
     }

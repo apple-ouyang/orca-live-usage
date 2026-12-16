@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "live-usage",
   "name": "Live Usage",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Live decode speed (tok/s), cache-hit rate, TTFT, and recent turn cost across local AI coding agents (Claude Code, Codex, Pi, Grok, DSH, Droid) in Orca's status bar and sidebar panel.",
   "author": {
     "name": "apple-ouyang",
@@ -98,6 +98,9 @@
     },
     {
       "kind": "settings:own"
+    },
+    {
+      "kind": "storage:own"
     }
   ]
 }
